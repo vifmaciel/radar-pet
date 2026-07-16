@@ -1,0 +1,159 @@
+{
+  "name": "Radar Pet Assistido - MVP",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Executar manualmente",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-1040, 120]
+    },
+    {
+      "parameters": {
+        "documentId": { "__rl": true, "value": "1_Ry3UkwkO3wOnxUNSdZIqp9gPiKKBcf1_zqRN2-AQpk", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Erros", "mode": "name" },
+        "options": {}
+      },
+      "id": "read-errors",
+      "name": "Ler Erros Existentes",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [80, 200],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "cronExpression", "expression": "0 9 * * *" }] }
+      },
+      "id": "schedule-trigger",
+      "name": "Executar diariamente 09h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-1040, 300]
+    },
+    {
+      "parameters": {
+        "documentId": { "__rl": true, "value": "1_Ry3UkwkO3wOnxUNSdZIqp9gPiKKBcf1_zqRN2-AQpk", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Clientes", "mode": "name" },
+        "options": {}
+      },
+      "id": "read-customers",
+      "name": "Ler Clientes",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-800, 200]
+    },
+    {
+      "parameters": {
+        "documentId": { "__rl": true, "value": "1_Ry3UkwkO3wOnxUNSdZIqp9gPiKKBcf1_zqRN2-AQpk", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Compras", "mode": "name" },
+        "options": {}
+      },
+      "id": "read-purchases",
+      "name": "Ler Compras",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-580, 200],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "documentId": { "__rl": true, "value": "1_Ry3UkwkO3wOnxUNSdZIqp9gPiKKBcf1_zqRN2-AQpk", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Configurações", "mode": "name" },
+        "options": {}
+      },
+      "id": "read-settings",
+      "name": "Ler Configuracoes",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-360, 200],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "documentId": { "__rl": true, "value": "1_Ry3UkwkO3wOnxUNSdZIqp9gPiKKBcf1_zqRN2-AQpk", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Fila de hoje", "mode": "name" },
+        "options": {}
+      },
+      "id": "read-queue",
+      "name": "Ler Fila Existente",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-140, 200],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const DAY = 86400000;\nconst rows = (name) => $(name).all().map(i => i.json).filter(r => Object.values(r).some(v => v !== '' && v != null));\nconst customers = rows('Ler Clientes');\nconst purchases = rows('Ler Compras');\nconst settings = rows('Ler Configuracoes');\nconst existing = rows('Ler Fila Existente');\nconst today = new Date(); today.setHours(12,0,0,0);\nconst digits = v => String(v ?? '').replace(/\\D/g, '');\nconst date = v => { if (!v) return null; const d = new Date(String(v).slice(0,10) + 'T12:00:00'); return Number.isNaN(d.getTime()) ? null : d; };\nconst iso = d => d.toISOString().slice(0,10);\nconst yes = v => String(v ?? '').trim().toLowerCase() === 'sim';\nconst byCustomer = new Map(customers.map(c => [String(c.cliente_id), c]));\nconst byCategory = new Map(settings.map(s => [String(s.Categoria ?? s.categoria), s]));\nconst globalDdd = String(settings.find(s => s['DDD padrão'])?.['DDD padrão'] ?? '11');\nconst globalStore = String(settings.find(s => s['Nome da loja'])?.['Nome da loja'] ?? 'a loja');\nconst existingIds = new Set(existing.map(r => String(r.oportunidade_id ?? '')));\nconst existingKeys = new Set(existing.map(r => [r.cliente_id, r.produto, String(r.data_prevista ?? '').slice(0,10)].join('|')));\nconst out = [];\nfor (const p of purchases) {\n  const purchaseId = String(p.compra_id ?? '');\n  const customerId = String(p.cliente_id ?? '');\n  const c = byCustomer.get(customerId);\n  const s = byCategory.get(String(p.categoria ?? ''));\n  const bought = date(p.data_compra);\n  if (!purchaseId || !c || !s || !bought || !yes(c.ativo) || !yes(c.autorizado) || !yes(s.Ativa ?? s.ativa)) continue;\n  let phone = digits(c.telefone);\n  const ddd = String(s['DDD padrão'] ?? globalDdd);\n  if (phone.startsWith('55') && phone.length >= 12) {} else if (phone.length === 8 || phone.length === 9) phone = '55' + ddd + phone; else if (phone.length >= 10) phone = '55' + phone; else continue;\n  const cycle = Number(p.ciclo_dias ?? s['Ciclo padrão (dias)']);\n  const lead = Number(s['Antecedência (dias)'] ?? 0);\n  if (!Number.isFinite(cycle) || cycle <= 0) continue;\n  const expected = new Date(bought.getTime() + cycle * DAY);\n  if (today < new Date(expected.getTime() - lead * DAY)) continue;\n  const expectedIso = iso(expected);\n  const id = `OPO-${customerId}-${purchaseId}-${expectedIso}`;\n  const key = [customerId, String(p.produto ?? ''), expectedIso].join('|');\n  if (existingIds.has(id) || existingKeys.has(key)) continue;\n  const late = Math.floor((today - expected) / DAY);\n  const firstName = String(c.nome ?? '').trim().split(/\\s+/)[0];\n  const pet = String(c.pet ?? 'seu pet');\n  const product = String(p.produto ?? 'produto');\n  const message = String(s.Modelo ?? s.modelo ?? 'Oi, {nome}! Posso ajudar com a reposição do produto do(a) {pet}?')\n    .replaceAll('{nome}', firstName).replaceAll('{pet}', pet).replaceAll('{produto}', product.toLowerCase()).replaceAll('{loja}', String(s['Nome da loja'] ?? globalStore));\n  out.push({ json: { oportunidade_id: id, data_fila: iso(today), cliente_id: customerId, nome: String(c.nome ?? ''), telefone: phone, pet, categoria: String(p.categoria ?? ''), produto: product, data_prevista: expectedIso, dias_atraso: late, prioridade: late >= 0 ? 'Alta' : late >= -3 ? 'Média' : 'Baixa', mensagem: message, status: 'Pendente' } });\n}\nout.sort((a,b) => b.json.dias_atraso - a.json.dias_atraso || a.json.nome.localeCompare(b.json.nome, 'pt-BR'));\nreturn out;"
+      },
+      "id": "calculate-radar",
+      "name": "Calcular Radar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [320, 120]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "value": "1_Ry3UkwkO3wOnxUNSdZIqp9gPiKKBcf1_zqRN2-AQpk", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Fila de hoje", "mode": "name" },
+        "columns": { "mappingMode": "autoMapInputData", "value": {}, "matchingColumns": [], "schema": [], "attemptToConvertTypes": false, "convertFieldsToString": false },
+        "options": {}
+      },
+      "id": "append-queue",
+      "name": "Gravar Novas Oportunidades",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [580, 120]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const customers = $('Ler Clientes').all().map(i => i.json);\nconst purchases = $('Ler Compras').all().map(i => i.json);\nconst settings = $('Ler Configuracoes').all().map(i => i.json);\nconst previous = $('Ler Erros Existentes').all().map(i => i.json);\nconst customerIds = new Set(customers.map(c => String(c.cliente_id)));\nconst categories = new Set(settings.map(s => String(s.Categoria ?? s.categoria)));\nconst existing = new Set(previous.filter(e => String(e.resolvido).toLowerCase() !== 'sim').map(e => [e.origem, e.linha_id, e.motivo].join('|')));\nconst today = new Date().toISOString().slice(0,10);\nconst errors = [];\nconst add = (origin, id, reason) => { const line = String(id || 'sem-id'); const key = [origin, line, reason].join('|'); if (!existing.has(key)) errors.push({ json: { erro_id: `ERR-${Date.now()}-${errors.length + 1}`, data: today, origem: origin, linha_id: line, motivo: reason, resolvido: 'Não' } }); };\nfor (const c of customers) {\n  if (!c.cliente_id) add('Clientes', '', 'Cliente sem ID');\n  else if (String(c.ativo).toLowerCase() === 'sim' && String(c.autorizado).toLowerCase() !== 'sim') add('Clientes', c.cliente_id, 'Cliente sem autorização: não incluir na fila');\n  else if (String(c.autorizado).toLowerCase() === 'sim' && String(c.telefone ?? '').replace(/\\D/g,'').length < 10) add('Clientes', c.cliente_id, 'Telefone inválido');\n}\nfor (const p of purchases) {\n  if (!p.compra_id || !customerIds.has(String(p.cliente_id))) add('Compras', p.compra_id || p.cliente_id, 'Compra sem ID ou cliente inexistente');\n  else if (!categories.has(String(p.categoria))) add('Compras', p.compra_id, 'Categoria sem configuração');\n  else if (!p.data_compra) add('Compras', p.compra_id, 'Compra sem data');\n}\nreturn errors;"
+      },
+      "id": "validate-data",
+      "name": "Validar Dados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [320, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "value": "1_Ry3UkwkO3wOnxUNSdZIqp9gPiKKBcf1_zqRN2-AQpk", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Erros", "mode": "name" },
+        "columns": { "mappingMode": "autoMapInputData", "value": {}, "matchingColumns": [], "schema": [], "attemptToConvertTypes": false, "convertFieldsToString": false },
+        "options": {}
+      },
+      "id": "append-errors",
+      "name": "Registrar Erros",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [580, 300]
+    }
+  ],
+  "connections": {
+    "Executar manualmente": { "main": [[{ "node": "Ler Clientes", "type": "main", "index": 0 }]] },
+    "Executar diariamente 09h": { "main": [[{ "node": "Ler Clientes", "type": "main", "index": 0 }]] },
+    "Ler Clientes": { "main": [[{ "node": "Ler Compras", "type": "main", "index": 0 }]] },
+    "Ler Compras": { "main": [[{ "node": "Ler Configuracoes", "type": "main", "index": 0 }]] },
+    "Ler Configuracoes": { "main": [[{ "node": "Ler Fila Existente", "type": "main", "index": 0 }]] },
+    "Ler Fila Existente": { "main": [[{ "node": "Ler Erros Existentes", "type": "main", "index": 0 }]] },
+    "Ler Erros Existentes": { "main": [[{ "node": "Calcular Radar", "type": "main", "index": 0 }, { "node": "Validar Dados", "type": "main", "index": 0 }]] },
+    "Calcular Radar": { "main": [[{ "node": "Gravar Novas Oportunidades", "type": "main", "index": 0 }]] },
+    "Validar Dados": { "main": [[{ "node": "Registrar Erros", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "active": false,
+  "versionId": "5f36a244-d313-4de8-b4a4-a4e6c1bdf001",
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}
