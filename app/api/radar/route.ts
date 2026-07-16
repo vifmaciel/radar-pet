@@ -47,18 +47,23 @@ export async function POST(request: Request) {
     const phone = digits(body.phone);
     if (phone.length < 10) return Response.json({ error: "Telefone inválido." }, { status: 400 });
     if (body.authorized !== true) return Response.json({ error: "Confirme a autorização de contato." }, { status: 400 });
-    const customerId = id("cli");
+    const db = getDb();
+    const existingCustomer = await db.select({ id: customers.id }).from(customers)
+      .where(and(eq(customers.shopId, SHOP_ID), eq(customers.phone, phone), eq(customers.pet, String(body.pet).trim())))
+      .get();
+    const customerId = existingCustomer?.id ?? id("cli");
     const purchaseId = id("com");
     const createdAt = now();
-    const db = getDb();
-    await db.batch([
-      db.insert(customers).values({ id: customerId, shopId: SHOP_ID, name: String(body.name).trim(), phone, pet: String(body.pet).trim(), species: String(body.kind), authorized: true, active: true, createdAt }).onConflictDoNothing(),
-      db.insert(purchases).values({ id: purchaseId, shopId: SHOP_ID, customerId, product: String(body.product).trim(), category: String(body.category ?? "Outros"), purchasedAt: String(body.lastPurchase).slice(0, 10), cycleDays: Math.max(1, Number(body.cycle) || 30), createdAt }),
-    ]);
-    return Response.json({ ok: true, customerId, purchaseId }, { status: 201 });
+    if (existingCustomer) {
+      await db.update(customers).set({ name: String(body.name).trim(), species: String(body.kind), authorized: true, active: true }).where(eq(customers.id, customerId));
+    } else {
+      await db.insert(customers).values({ id: customerId, shopId: SHOP_ID, name: String(body.name).trim(), phone, pet: String(body.pet).trim(), species: String(body.kind), authorized: true, active: true, createdAt });
+    }
+    await db.insert(purchases).values({ id: purchaseId, shopId: SHOP_ID, customerId, product: String(body.product).trim(), category: String(body.category ?? "Outros"), purchasedAt: String(body.lastPurchase).slice(0, 10), cycleDays: Math.max(1, Number(body.cycle) || 30), createdAt });
+    return Response.json({ ok: true, customerId, purchaseId, existingCustomer: Boolean(existingCustomer) }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Falha ao salvar cliente";
-    return Response.json({ error: message.includes("UNIQUE") ? "Este telefone e pet já estão cadastrados." : message }, { status: 500 });
+    return Response.json({ error: message }, { status: 500 });
   }
 }
 
