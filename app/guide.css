@@ -22,3 +22,38 @@
 .guide-actions { display: flex; justify-content: flex-end; gap: 9px; }
 @media (max-height: 520px) { .modal-bg { align-items: flex-start; } .modal { margin: auto 0; } }
 @media (max-width: 800px) { .flow { grid-template-columns: 1fr; } .flow > i { display: none; } .n8n-card { grid-template-columns: 1fr; } .guide-intro, .n8n-card { padding: 20px; } }
+
+/* Escala de uso real: legibilidade no balcão e modal sem compressão. */
+.workspace { padding-top: 44px; }
+.workspace h1 { font-size: clamp(38px, 3vw, 48px); line-height: 1.08; }
+.workspace header p:not(.eyebrow) { font-size: 15px; }
+.eyebrow { font-size: 11px !important; }
+.primary, .secondary, .send { min-height: 44px; padding: 11px 18px; font-size: 14px; }
+.metrics article { min-height: 112px; padding: 24px; }
+.metrics small { font-size: 11px; }
+.metrics strong { font-size: 34px; }
+.metrics em { font-size: 12px; }
+.filters button { padding: 9px 16px; font-size: 13px; }
+.search { min-height: 42px; }
+.search input { width: 270px; font-size: 13px; }
+.queue-head h2 { font-size: 21px; }
+.queue-head span, .queue-head p { font-size: 11px; }
+
+.modal-bg { padding: 24px; }
+.modal { width: min(620px, calc(100vw - 48px)); min-height: 390px; max-height: calc(100dvh - 48px); padding: 34px; overflow-y: auto; display: block; }
+.modal.compact { width: min(760px, calc(100vw - 48px)); min-height: 570px; max-height: calc(100dvh - 48px); overflow-y: auto; display: block; }
+.modal h2 { margin: 6px 42px 8px 0; font-size: 28px; line-height: 1.2; }
+.modal > p { margin-bottom: 22px; font-size: 14px; line-height: 1.5; }
+.modal .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; }
+.modal label { margin-top: 0; font-size: 11px; line-height: 1.35; }
+.modal input, .modal select, .modal textarea { min-height: 44px; padding: 11px 12px; font-size: 14px; }
+.modal .consent { margin-top: 20px; font-size: 13px !important; }
+.modal-actions { margin-top: 24px; }
+
+@media (max-width: 700px) {
+  .workspace h1 { font-size: 34px; }
+  .modal-bg { padding: 12px; align-items: center; }
+  .modal, .modal.compact { width: 100%; min-height: 0; max-height: calc(100dvh - 24px); padding: 26px 20px; }
+  .modal .grid { grid-template-columns: 1fr; gap: 12px; }
+  .modal h2 { font-size: 24px; }
+}
