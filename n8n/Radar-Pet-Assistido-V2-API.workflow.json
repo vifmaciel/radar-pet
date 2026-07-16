@@ -6,7 +6,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "COLE_AQUI_A_URL_DO_SITE/api/n8n/radar",
+        "url": "https://carteira-ativa-petshop.vinismaciel13.chatgpt.site/api/n8n/radar",
         "sendHeaders": true,
         "headerParameters": { "parameters": [
           { "name": "x-radar-key", "value": "COLE_AQUI_A_CHAVE_DO_RADAR" },
