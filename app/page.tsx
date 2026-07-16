@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Status = "Pendente" | "Enviado" | "Respondeu" | "Vendeu";
-type Customer = { id:string; name:string; phone:string; pet:string; kind:"Cachorro"|"Gato"; product:string; category?:string; lastPurchase:string; cycle:number; status:Status; opportunityId?:string|null; message?:string|null };
+type Customer = { id:string; name:string; phone:string; pet:string; kind:"Cachorro"|"Gato"; product:string; category?:string; lastPurchase:string; cycle:number; status:Status; purchaseId?:string|null; opportunityId?:string|null; message?:string|null; authorized?:boolean };
 const DAY = 86_400_000;
 
 function dueDate(c: Customer) { return new Date(new Date(`${c.lastPurchase}T12:00:00`).getTime() + c.cycle * DAY); }
@@ -19,6 +19,7 @@ export default function Home() {
   const [selected,setSelected]=useState<Customer|null>(null);
   const [draft,setDraft]=useState("");
   const [showAdd,setShowAdd]=useState(false);
+  const [editing,setEditing]=useState<Customer|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
 
@@ -33,6 +34,7 @@ export default function Home() {
   function openChat(c:Customer){setSelected(c);setDraft(c.message||defaultMessage(c));}
   async function sendWhatsApp(){if(!selected)return;await update(selected.id,"Enviado");const phone=selected.phone.replace(/\D/g,"");window.open(`https://wa.me/${phone.startsWith("55")?phone:`55${phone}`}?text=${encodeURIComponent(draft)}`,"_blank","noopener,noreferrer");setSelected(null);}
   async function addCustomer(form:Omit<Customer,"id"|"status">){const response=await fetch("/api/radar",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...form,authorized:true})});const data=await response.json();if(!response.ok){setError(data.error||"Não foi possível salvar.");return;}setShowAdd(false);await loadRadar();}
+  async function editCustomer(form:Omit<Customer,"status">){const response=await fetch("/api/radar",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({...form,customerId:form.id,action:"update_customer"})});const data=await response.json();if(!response.ok){setError(data.error||"Não foi possível atualizar.");return;}setEditing(null);await loadRadar();}
 
   return <main>
     <aside>
@@ -51,13 +53,19 @@ export default function Home() {
         <div className="cards">{queue.map(c=>{const days=dayDiff(dueDate(c));return <article className="customer" key={c.id}><div className="avatar">{c.pet.slice(0,1)}<span className={c.kind==="Gato"?"cat":"dog"}>{c.kind==="Gato"?"◇":"♧"}</span></div><div className="who"><strong>{c.name}</strong><span>{c.pet} · {c.kind}</span></div><div className="product"><small>ÚLTIMA COMPRA</small><strong>{c.product}</strong><span>{formatDate(new Date(`${c.lastPurchase}T12:00:00`))} · ciclo de {c.cycle} dias</span></div><div className="due"><small>RECOMPRA PREVISTA</small><strong>{days<0?`${Math.abs(days)} dias atrasada`:days===0?"Hoje":`Em ${days} dias`}</strong><span>{formatDate(dueDate(c))}</span></div><span className={`status ${c.status.toLowerCase()}`}>{c.status}</span><button className="whatsapp" onClick={()=>openChat(c)}>✆ <span>Preparar mensagem</span></button></article>})}</div>
         {!queue.length&&<div className="empty-state"><strong>A fila ainda está vazia.</strong><p>Cadastre o primeiro cliente ou aguarde o processamento diário do n8n.</p></div>}
       </>}
-      {view==="Clientes"&&<div className="panel"><div className="queue-head"><div><h2>Clientes cadastrados</h2><span>{customers.length} registros</span></div></div><table><thead><tr><th>Cliente</th><th>Pet</th><th>Produto</th><th>Telefone</th><th>Status</th></tr></thead><tbody>{customers.map(c=><tr key={c.id}><td><strong>{c.name}</strong></td><td>{c.pet} · {c.kind}</td><td>{c.product}</td><td>{c.phone}</td><td><select value={c.status} onChange={e=>void update(c.id,e.target.value as Status)}>{["Pendente","Enviado","Respondeu","Vendeu"].map(s=><option key={s}>{s}</option>)}</select></td></tr>)}</tbody></table></div>}
+      {view==="Clientes"&&<div className="panel"><div className="queue-head"><div><h2>Clientes cadastrados</h2><span>{customers.length} registros</span></div></div><table><thead><tr><th>Cliente</th><th>Pet</th><th>Produto</th><th>Telefone</th><th>Status</th><th></th></tr></thead><tbody>{customers.map(c=><tr key={c.id}><td><strong>{c.name}</strong></td><td>{c.pet} · {c.kind}</td><td>{c.product}</td><td>{c.phone}</td><td><select value={c.status} disabled={!c.opportunityId} title={!c.opportunityId?"O status ficará disponível quando houver uma oportunidade real.":undefined} onChange={e=>void update(c.id,e.target.value as Status)}>{["Pendente","Enviado","Respondeu","Vendeu"].map(s=><option key={s}>{s}</option>)}</select></td><td><button className="edit-button" onClick={()=>setEditing(c)}>Editar</button></td></tr>)}</tbody></table></div>}
       {view==="Resultados"&&<div className="results"><article><small>TAXA DE CONTATO</small><strong>{customers.length?Math.round(contacted/customers.length*100):0}%</strong><div className="bar"><i style={{width:`${customers.length?contacted/customers.length*100:0}%`}}/></div><p>{contacted} de {customers.length} oportunidades trabalhadas.</p></article><article><small>CONVERSÃO IDENTIFICADA</small><strong>{contacted?Math.round(sold/contacted*100):0}%</strong><div className="bar purplebar"><i style={{width:`${contacted?sold/contacted*100:0}%`}}/></div><p>{sold} vendas marcadas pela equipe.</p></article></div>}
       {view==="Como usar"&&<div className="guide"><section className="guide-intro"><span>FLUXO INTEGRADO</span><h2>O painel agora usa uma base central.</h2><p>Cadastros e resultados ficam no banco. O n8n consulta essa base, calcula oportunidades e devolve a fila pronta.</p></section><div className="flow"><article><b>1</b><div><strong>Registrar compra</strong><p>A equipe cadastra tutor, pet e produto.</p></div></article><i>→</i><article><b>2</b><div><strong>n8n processar</strong><p>O motor identifica a próxima recompra.</p></div></article><i>→</i><article><b>3</b><div><strong>Equipe converter</strong><p>Contato manual e resultado registrado.</p></div></article></div></div>}
     </section>
     {selected&&<div className="modal-bg" onMouseDown={()=>setSelected(null)}><div className="modal" onMouseDown={e=>e.stopPropagation()}><button className="close" onClick={()=>setSelected(null)}>×</button><span className="modal-icon">✆</span><h2>Mensagem para {selected.name.split(" ")[0]}</h2><p>Revise o texto. O envio só acontece depois da confirmação no WhatsApp.</p><label>MENSAGEM<textarea value={draft} onChange={e=>setDraft(e.target.value)} rows={6}/><small>{draft.length} caracteres</small></label><div className="modal-actions"><button className="secondary" onClick={()=>setSelected(null)}>Cancelar</button><button className="send" onClick={()=>void sendWhatsApp()}>✆ Abrir no WhatsApp</button></div></div></div>}
     {showAdd&&<AddModal onClose={()=>setShowAdd(false)} onAdd={addCustomer}/>}
+    {editing&&<EditModal customer={editing} onClose={()=>setEditing(null)} onSave={editCustomer}/>}
   </main>;
+}
+
+function EditModal({customer,onClose,onSave}:{customer:Customer;onClose:()=>void;onSave:(form:Omit<Customer,"status">)=>Promise<void>}){
+  const [form,setForm]=useState({...customer,category:customer.category||"Outros",authorized:customer.authorized!==false});
+  return <div className="modal-bg"><form className="modal compact" onSubmit={e=>{e.preventDefault();void onSave(form);}}><button type="button" className="close" onClick={onClose}>×</button><h2>Editar cadastro</h2><p>Altere os dados do cliente e da compra mais recente.</p><div className="grid">{[["Nome do cliente","name","text"],["WhatsApp","phone","tel"],["Nome do pet","pet","text"],["Produto ou serviço","product","text"],["Data da compra","lastPurchase","date"],["Ciclo em dias","cycle","number"]].map(([label,key,type])=><label key={key}>{label}<input required type={type} value={String(form[key as keyof typeof form]??"")} onChange={e=>setForm({...form,[key]:type==="number"?Number(e.target.value):e.target.value})}/></label>)}<label>Animal<select value={form.kind} onChange={e=>setForm({...form,kind:e.target.value as "Cachorro"|"Gato"})}><option>Cachorro</option><option>Gato</option></select></label><label>Categoria<select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{["Ração","Areia","Antipulgas","Sachês","Banho e tosa","Outros"].map(c=><option key={c}>{c}</option>)}</select></label></div><label className="consent"><input type="checkbox" checked={form.authorized} onChange={e=>setForm({...form,authorized:e.target.checked})}/> Cliente autorizou contato de recompra pelo WhatsApp.</label><div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancelar</button><button className="primary">Salvar alterações</button></div></form></div>;
 }
 
 function AddModal({onClose,onAdd}:{onClose:()=>void;onAdd:(form:Omit<Customer,"id"|"status">)=>Promise<void>}){

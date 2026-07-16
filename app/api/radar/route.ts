@@ -64,12 +64,28 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const body = await request.json() as { opportunityId?: string; status?: string; saleValue?: number };
+    const body = await request.json() as Record<string, unknown>;
+    if (body.action === "update_customer") {
+      const customerId = String(body.customerId ?? "");
+      const purchaseId = String(body.purchaseId ?? "");
+      const required = ["name", "phone", "pet", "kind", "product", "lastPurchase"];
+      if (!customerId || !purchaseId || required.some(key => !String(body[key] ?? "").trim())) return Response.json({ error: "Preencha todos os campos obrigatórios." }, { status: 400 });
+      const phone = digits(body.phone);
+      if (phone.length < 10) return Response.json({ error: "Telefone inválido." }, { status: 400 });
+      const db = getDb();
+      await db.batch([
+        db.update(customers).set({ name: String(body.name).trim(), phone, pet: String(body.pet).trim(), species: String(body.kind), authorized: body.authorized === true }).where(and(eq(customers.id, customerId), eq(customers.shopId, SHOP_ID))),
+        db.update(purchases).set({ product: String(body.product).trim(), category: String(body.category ?? "Outros"), purchasedAt: String(body.lastPurchase).slice(0, 10), cycleDays: Math.max(1, Number(body.cycle) || 30) }).where(and(eq(purchases.id, purchaseId), eq(purchases.shopId, SHOP_ID))),
+      ]);
+      return Response.json({ ok: true });
+    }
+    const opportunityId = String(body.opportunityId ?? "");
+    const status = String(body.status ?? "");
     const allowed = new Set(["Pendente", "Enviado", "Respondeu", "Vendeu"]);
-    if (!body.opportunityId || !body.status || !allowed.has(body.status)) return Response.json({ error: "Atualização inválida." }, { status: 400 });
+    if (!opportunityId || !allowed.has(status)) return Response.json({ error: "Atualização inválida." }, { status: 400 });
     const db = getDb();
-    await db.update(opportunities).set({ status: body.status, updatedAt: now() }).where(and(eq(opportunities.id, body.opportunityId), eq(opportunities.shopId, SHOP_ID)));
-    if (body.status !== "Pendente") await db.insert(results).values({ id: id("res"), shopId: SHOP_ID, opportunityId: body.opportunityId, outcome: body.status, saleValue: body.saleValue ?? null, createdAt: now() });
+    await db.update(opportunities).set({ status, updatedAt: now() }).where(and(eq(opportunities.id, opportunityId), eq(opportunities.shopId, SHOP_ID)));
+    if (status !== "Pendente") await db.insert(results).values({ id: id("res"), shopId: SHOP_ID, opportunityId, outcome: status, saleValue: Number(body.saleValue) || null, createdAt: now() });
     return Response.json({ ok: true });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Falha ao atualizar" }, { status: 500 });
