@@ -16,6 +16,7 @@ Esta pasta é a fonte de verdade do produto e da operação. O objetivo é imped
 10. [Google local](10-google-local.md)
 11. [Roadmap e critérios de aceite](11-roadmap.md)
 12. [Riscos e conformidade](12-riscos-e-conformidade.md)
+13. [Backlog e próximas implementações](13-backlog-e-proximas-implementacoes.md)
 
 ## Decisões vigentes
 
@@ -26,4 +27,3 @@ Esta pasta é a fonte de verdade do produto e da operação. O objetivo é imped
 - WhatsApp assistido é o padrão inicial; API oficial é adicional.
 - O painel atual é demonstração até existir autenticação e persistência adequadas.
 - Nenhum plano inclui trabalho ilimitado ou garantia de faturamento/posicionamento.
-
