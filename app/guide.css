@@ -1,0 +1,24 @@
+.modal-bg { display: flex; align-items: center; justify-content: center; overflow-y: auto; }
+.modal { max-height: calc(100vh - 40px); overflow-y: auto; flex: none; }
+.guide { display: grid; gap: 18px; }
+.guide-intro, .n8n-card { background: white; border: 1px solid var(--line); border-radius: 16px; padding: 26px; }
+.guide-intro span, .n8n-card span { font-size: 9px; letter-spacing: 1.2px; color: #7b837e; font-weight: 800; }
+.guide-intro h2 { font-family: Georgia, serif; font-size: 25px; max-width: 650px; margin: 10px 0; }
+.guide-intro p, .n8n-card p { color: var(--muted); font-size: 12px; line-height: 1.65; max-width: 760px; }
+.flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 12px; }
+.flow article { min-height: 100px; background: #eef3ef; border-radius: 13px; padding: 18px; display: flex; gap: 12px; }
+.flow article > b { display: grid; place-items: center; flex: none; width: 25px; height: 25px; border-radius: 50%; background: var(--green); color: white; font-size: 11px; }
+.flow strong { font-size: 12px; }
+.flow p { font-size: 10px; color: var(--muted); line-height: 1.5; }
+.flow > i { font-style: normal; color: #9ba49f; }
+.n8n-card { display: grid; grid-template-columns: 1.4fr 1fr; gap: 35px; background: #153b31; color: white; }
+.n8n-card span { color: #9fc3b7; }
+.n8n-card h3 { font-family: Georgia, serif; font-size: 21px; margin: 10px 0; }
+.n8n-card p { color: #c1d3cd; }
+.n8n-card ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+.n8n-card li { background: #214a3f; border: 1px solid #376056; border-radius: 9px; padding: 10px 12px; display: flex; flex-direction: column; }
+.n8n-card li b { font-size: 10px; }
+.n8n-card li small { font-size: 9px; color: #aac5bc; margin-top: 3px; }
+.guide-actions { display: flex; justify-content: flex-end; gap: 9px; }
+@media (max-height: 520px) { .modal-bg { align-items: flex-start; } .modal { margin: auto 0; } }
+@media (max-width: 800px) { .flow { grid-template-columns: 1fr; } .flow > i { display: none; } .n8n-card { grid-template-columns: 1fr; } .guide-intro, .n8n-card { padding: 20px; } }
