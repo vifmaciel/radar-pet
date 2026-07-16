@@ -1,0 +1,77 @@
+import { and, desc, eq } from "drizzle-orm";
+import { getDb } from "../../../db";
+import { customers, opportunities, purchases, results, shops } from "../../../db/schema";
+
+const SHOP_ID = "shop-piloto";
+const now = () => new Date().toISOString();
+const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
+const digits = (value: unknown) => String(value ?? "").replace(/\D/g, "");
+
+async function ensureShop() {
+  const db = getDb();
+  await db.insert(shops).values({ id: SHOP_ID, name: "Meu Pet Shop", slug: "piloto", defaultDdd: "11", createdAt: now() }).onConflictDoNothing();
+}
+
+export async function GET() {
+  try {
+    await ensureShop();
+    const db = getDb();
+    const rows = await db.select({
+      id: customers.id, name: customers.name, phone: customers.phone, pet: customers.pet,
+      kind: customers.species, authorized: customers.authorized, product: purchases.product,
+      category: purchases.category, lastPurchase: purchases.purchasedAt, cycle: purchases.cycleDays,
+      purchaseId: purchases.id, status: opportunities.status, opportunityId: opportunities.id,
+      expectedAt: opportunities.expectedAt, priority: opportunities.priority, message: opportunities.message,
+    }).from(customers)
+      .leftJoin(purchases, eq(purchases.customerId, customers.id))
+      .leftJoin(opportunities, and(eq(opportunities.purchaseId, purchases.id), eq(opportunities.shopId, SHOP_ID)))
+      .where(and(eq(customers.shopId, SHOP_ID), eq(customers.active, true)))
+      .orderBy(desc(purchases.purchasedAt));
+
+    const latest = new Map<string, typeof rows[number]>();
+    for (const row of rows) if (!latest.has(row.id)) latest.set(row.id, row);
+    const customerRows = [...latest.values()].map(row => ({ ...row, status: row.status ?? "Pendente" }));
+    const resultRows = await db.select().from(results).where(eq(results.shopId, SHOP_ID)).orderBy(desc(results.createdAt));
+    return Response.json({ shop: { id: SHOP_ID, name: "Meu Pet Shop" }, customers: customerRows, results: resultRows });
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Falha ao carregar o Radar" }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    await ensureShop();
+    const body = await request.json() as Record<string, unknown>;
+    const required = ["name", "phone", "pet", "kind", "product", "lastPurchase"];
+    if (required.some(key => !String(body[key] ?? "").trim())) return Response.json({ error: "Preencha todos os campos obrigatórios." }, { status: 400 });
+    const phone = digits(body.phone);
+    if (phone.length < 10) return Response.json({ error: "Telefone inválido." }, { status: 400 });
+    if (body.authorized !== true) return Response.json({ error: "Confirme a autorização de contato." }, { status: 400 });
+    const customerId = id("cli");
+    const purchaseId = id("com");
+    const createdAt = now();
+    const db = getDb();
+    await db.batch([
+      db.insert(customers).values({ id: customerId, shopId: SHOP_ID, name: String(body.name).trim(), phone, pet: String(body.pet).trim(), species: String(body.kind), authorized: true, active: true, createdAt }).onConflictDoNothing(),
+      db.insert(purchases).values({ id: purchaseId, shopId: SHOP_ID, customerId, product: String(body.product).trim(), category: String(body.category ?? "Outros"), purchasedAt: String(body.lastPurchase).slice(0, 10), cycleDays: Math.max(1, Number(body.cycle) || 30), createdAt }),
+    ]);
+    return Response.json({ ok: true, customerId, purchaseId }, { status: 201 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Falha ao salvar cliente";
+    return Response.json({ error: message.includes("UNIQUE") ? "Este telefone e pet já estão cadastrados." : message }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json() as { opportunityId?: string; status?: string; saleValue?: number };
+    const allowed = new Set(["Pendente", "Enviado", "Respondeu", "Vendeu"]);
+    if (!body.opportunityId || !body.status || !allowed.has(body.status)) return Response.json({ error: "Atualização inválida." }, { status: 400 });
+    const db = getDb();
+    await db.update(opportunities).set({ status: body.status, updatedAt: now() }).where(and(eq(opportunities.id, body.opportunityId), eq(opportunities.shopId, SHOP_ID)));
+    if (body.status !== "Pendente") await db.insert(results).values({ id: id("res"), shopId: SHOP_ID, opportunityId: body.opportunityId, outcome: body.status, saleValue: body.saleValue ?? null, createdAt: now() });
+    return Response.json({ ok: true });
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Falha ao atualizar" }, { status: 500 });
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "Radar Pet Assistido V2 - API",
+  "nodes": [
+    { "parameters": {}, "id": "manual", "name": "Testar manualmente", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [-420, 80] },
+    { "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 9 * * *" }] } }, "id": "schedule", "name": "Todos os dias 09h", "type": "n8n-nodes-base.scheduleTrigger", "typeVersion": 1.2, "position": [-420, 240] },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "COLE_AQUI_A_URL_DO_SITE/api/n8n/radar",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [
+          { "name": "x-radar-key", "value": "COLE_AQUI_A_CHAVE_DO_RADAR" },
+          { "name": "OAI-Sites-Authorization", "value": "Bearer COLE_AQUI_O_TOKEN_DE_ACESSO_DO_SITE" }
+        ] },
+        "options": { "timeout": 30000 }
+      },
+      "id": "run-radar",
+      "name": "Executar motor na Cloudflare",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-120, 160]
+    },
+    {
+      "parameters": { "assignments": { "assignments": [
+        { "id": "status", "name": "status", "value": "={{ $json.ok ? 'Sucesso' : 'Falha' }}", "type": "string" },
+        { "id": "processed", "name": "clientes_processados", "value": "={{ $json.processedCustomers }}", "type": "number" },
+        { "id": "created", "name": "oportunidades_criadas", "value": "={{ $json.createdOpportunities }}", "type": "number" },
+        { "id": "executed", "name": "executado_em", "value": "={{ $json.executedAt }}", "type": "string" }
+      ] }, "options": {} },
+      "id": "summary",
+      "name": "Resumo da execucao",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [140, 160]
+    }
+  ],
+  "connections": {
+    "Testar manualmente": { "main": [[{ "node": "Executar motor na Cloudflare", "type": "main", "index": 0 }]] },
+    "Todos os dias 09h": { "main": [[{ "node": "Executar motor na Cloudflare", "type": "main", "index": 0 }]] },
+    "Executar motor na Cloudflare": { "main": [[{ "node": "Resumo da execucao", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "settings": { "executionOrder": "v1", "timezone": "America/Sao_Paulo" },
+  "active": false,
+  "versionId": "81ecb93d-8c2b-4f11-8bb6-bca5e7609a22",
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}
