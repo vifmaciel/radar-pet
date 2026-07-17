@@ -1,98 +1,132 @@
-# vinext-starter
+# Radar Pet Assistido
 
-A clean full-stack starter running on
-[vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and
-Drizzle support.
+CRM de recompra recorrente para pet shops. O sistema organiza clientes, pets e compras, identifica oportunidades no momento certo e apoia o contato manual pelo WhatsApp.
 
-## Prerequisites
+> Projeto em fase de MVP/portfólio. A arquitetura atual demonstra o ciclo principal, mas ainda possui itens de evolução documentados antes do uso comercial em múltiplas lojas.
+
+## Problema
+
+Pet shops perdem vendas recorrentes porque as compras ficam espalhadas, a equipe não sabe quando um produto deve acabar e o acompanhamento depende da memória de quem atende.
+
+O Radar Pet transforma data da compra e ciclo estimado em uma fila comercial priorizada.
+
+## Principais funcionalidades
+
+- Cadastro e edição de clientes, pets e compras.
+- Registro de autorização para contato.
+- Persistência em Cloudflare D1.
+- API REST para painel e automações.
+- Motor idempotente de oportunidades de recompra.
+- Priorização por proximidade e atraso.
+- Mensagem editável e abertura manual do WhatsApp.
+- Registro básico de contato e resultado.
+- Workflow n8n com execução manual ou agendada.
+- Documentação de produto, operação, conformidade e roadmap.
+
+## Tecnologias
+
+- React 19 e Next.js 16
+- TypeScript
+- Vinext/Vite para Cloudflare Workers
+- Cloudflare D1
+- Drizzle ORM
+- n8n
+- Node.js Test Runner
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    U["Equipe do pet shop"] --> P["Painel Radar Pet"]
+    P --> A["API REST"]
+    A --> D[("Cloudflare D1")]
+    N["n8n agendado"] --> R["Endpoint protegido do Radar"]
+    R --> D
+    D --> F["Fila de oportunidades"]
+    F --> W["Contato manual no WhatsApp"]
+```
+
+O D1 é a fonte de verdade. O workflow atual do n8n apenas agenda a execução e chama o motor na API; ele não contém credenciais reais no repositório.
+
+## Como executar localmente
+
+### Requisitos
 
 - Node.js `>=22.13.0`
+- npm
 
-## Quick Start
+### Instalação
 
 ```bash
+git clone URL_DO_SEU_REPOSITORIO
+cd radar-pet-assistido
 npm install
+copy .env.example .env.local
+npm run db:generate
 npm run dev
-npm run build
 ```
 
-This starter does not use `wrangler.jsonc`.
+Abra `http://localhost:3000`.
 
-## Included Shape
+No Linux/macOS, substitua `copy` por `cp`.
 
-- edit site code under `app/`
-- `.openai/hosting.json` declares optional Sites D1 and R2 bindings
-- `vite.config.ts` simulates declared bindings for local development
-- `db/schema.ts` starts intentionally empty
-- `examples/d1/` contains an optional D1 example surface
-- `drizzle.config.ts` supports local migration generation when needed
+### Variáveis de ambiente
 
-## Workspace Auth Headers
-
-OpenAI workspace sites can read the current user's email from
-`oai-authenticated-user-email`.
-
-SIWC-authenticated workspace sites may also receive
-`oai-authenticated-user-full-name` when the user's SIWC profile has a non-empty
-`name` claim. The full-name value is percent-encoded UTF-8 and is accompanied by
-`oai-authenticated-user-full-name-encoding: percent-encoded-utf-8`.
-
-Treat the full name as optional and fall back to email when it is absent:
-
-```tsx
-import { headers } from "next/headers";
-
-export default async function Home() {
-  const requestHeaders = await headers();
-  const email = requestHeaders.get("oai-authenticated-user-email");
-  const encodedFullName = requestHeaders.get("oai-authenticated-user-full-name");
-  const fullName =
-    encodedFullName &&
-    requestHeaders.get("oai-authenticated-user-full-name-encoding") ===
-      "percent-encoded-utf-8"
-      ? decodeURIComponent(encodedFullName)
-      : null;
-
-  const displayName = fullName ?? email;
-  // ...
-}
+```env
+N8N_API_KEY=gere-uma-chave-longa-e-aleatoria
 ```
 
-## Optional Dispatch-Owned ChatGPT Sign-In
+Nunca salve tokens, chaves do n8n ou credenciais de hospedagem no Git.
 
-Import the ready-to-use helpers from `app/chatgpt-auth.ts` when the site needs
-optional or required ChatGPT sign-in:
+## Comandos
 
-- Use `getChatGPTUser()` for optional signed-in UI.
-- Use `requireChatGPTUser(returnTo)` for server-rendered pages that should send
-  anonymous visitors through Sign in with ChatGPT.
-- Use `chatGPTSignInPath(returnTo)` and `chatGPTSignOutPath(returnTo)` for
-  browser links or actions.
-- Pass a same-origin relative `returnTo` path for the destination after sign-in
-  or sign-out. The helper validates and safely encodes it.
-- Mark protected pages with `export const dynamic = "force-dynamic"` because
-  they depend on per-request identity headers.
+```bash
+npm run dev          # ambiente local
+npm run build        # build de produção
+npm run test:radar   # testes do motor de recompra
+npm test             # build e testes do projeto
+npm run db:generate  # gera migrações após alterar o schema
+```
 
-Dispatch owns `/signin-with-chatgpt`, `/signout-with-chatgpt`, `/callback`, the
-OAuth cookies, and identity header injection. Do not implement app routes for
-those reserved paths. Routes that do not import and call the helper remain
-anonymous-compatible.
+## Estrutura relevante
 
-SIWC establishes identity only; it does not prove workspace membership. Use the
-Sites hosting platform's access policy controls for workspace-wide restrictions,
-or enforce explicit server-side membership or allowlist checks.
+```text
+app/           painel e rotas da API
+automation/    motor de recompra e testes
+db/            schema e acesso ao D1
+drizzle/       migrações versionadas
+n8n/           workflows sem credenciais reais
+docs/          produto, operação, riscos e roadmap
+artifacts/     planilha histórica do primeiro protótipo
+```
 
-Use SIWC for account pages, user-specific dashboards, saved records, and write
-actions tied to the current ChatGPT user. Leave public content anonymous.
+## Estado do projeto
 
-## Useful Commands
+O MVP comprova cadastro, persistência, cálculo de recorrência, criação de oportunidade e contato assistido. Antes de produção comercial, os principais próximos passos são:
 
-- `npm run dev`: start local development
-- `npm run build`: verify the vinext build output
-- `npm test`: build the starter and verify its rendered loading skeleton
-- `npm run db:generate`: generate Drizzle migrations after schema changes
+- separar tutor, pets, produtos e compras recorrentes;
+- permitir vários pets e produtos com ciclos independentes;
+- exibir na fila apenas oportunidades reais;
+- completar resultados, receita e histórico;
+- implementar autenticação e isolamento por pet shop;
+- migrar a infraestrutura para uma conta Cloudflare controlada pelo responsável.
 
-## Learn More
+Veja o [backlog completo](docs/13-backlog-e-proximas-implementacoes.md).
 
-- [vinext Documentation](https://github.com/cloudflare/vinext)
-- [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
+## Decisões de segurança
+
+- Nenhuma credencial real é versionada.
+- O endpoint do n8n exige chave própria.
+- Clientes sem autorização não devem entrar na fila.
+- WhatsApp permanece manual no MVP.
+- Dados de demonstração não devem representar pessoas reais.
+
+Consulte [SECURITY.md](SECURITY.md) e a documentação de [riscos e conformidade](docs/12-riscos-e-conformidade.md).
+
+## Documentação
+
+O índice completo está em [docs/README.md](docs/README.md). Para apresentação profissional, veja [docs/PORTFOLIO.md](docs/PORTFOLIO.md).
+
+## Licença
+
+Código disponibilizado para demonstração de portfólio. Consulte [LICENSE](LICENSE) antes de copiar, redistribuir ou utilizar comercialmente.
