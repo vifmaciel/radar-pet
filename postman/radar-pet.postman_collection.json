@@ -1,0 +1,59 @@
+{
+  "info": {
+    "name": "Radar Pet",
+    "description": "Coleção da API do Radar Pet (CRM de recompra para pet shops). Base: http://localhost:3000. Ver docs/QA.md para os cenários CT-01 a CT-07.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "apiKey", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "GET /api/radar — lista clientes e Fila",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/radar",
+        "description": "CT-01, CT-02, CT-06: lista clientes, Fila (queue) e resultados. Esperado: 200, com customers, queue e results."
+      }
+    },
+    {
+      "name": "POST /api/radar — salva cliente e compra",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Cliente Teste Fila\",\n  \"phone\": \"11999999999\",\n  \"pet\": \"Rex\",\n  \"kind\": \"Cachorro\",\n  \"product\": \"Ração\",\n  \"category\": \"Ração\",\n  \"lastPurchase\": \"2026-11-21\",\n  \"cycle\": 30,\n  \"authorized\": true\n}"
+        },
+        "url": "{{baseUrl}}/api/radar",
+        "description": "CT-01: salva cliente + compra. Não cria oportunidade — só o registro. Esperado: 201, com ok true, customerId e purchaseId."
+      }
+    },
+    {
+      "name": "POST /api/n8n/radar — dispara o motor",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-radar-key", "value": "{{apiKey}}" }
+        ],
+        "url": "{{baseUrl}}/api/n8n/radar",
+        "description": "CT-01, CT-02, CT-04: dispara o motor. A chave é a N8N_API_KEY do .env.local — nunca commitar a chave. 1º disparo: createdOpportunities 1. 2º disparo: 0 (dedup). Sem chave: 401 Não autorizado."
+      }
+    },
+    {
+      "name": "POST /api/radar — caso negativo, sem consentimento",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Cliente Sem Autorização\",\n  \"phone\": \"11988888888\",\n  \"pet\": \"Mimi\",\n  \"kind\": \"Gato\",\n  \"product\": \"Ração\",\n  \"category\": \"Ração\",\n  \"lastPurchase\": \"2026-11-21\",\n  \"cycle\": 30,\n  \"authorized\": false\n}"
+        },
+        "url": "{{baseUrl}}/api/radar",
+        "description": "CT-03: sem autorização de contato, o cadastro deve falhar. Esperado: 400, erro 'Confirme a autorização de contato.'"
+      }
+    }
+  ]
+}
