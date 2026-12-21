@@ -28,6 +28,10 @@ export default function Home() {
   const [error,setError]=useState("");
 
   const loadRadar=useCallback(async()=>{setLoading(true);try{const response=await fetch("/api/radar",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível carregar os dados.");setCustomers(data.customers??[]);setOpportunities(data.queue??[]);setResults(data.results??[]);setError("");}catch(cause){setError(cause instanceof Error?cause.message:"Não foi possível carregar os dados.");}finally{setLoading(false);}},[]);
+  // Carregamento inicial ao abrir o painel: busca os dados uma vez no mount.
+  // O lint do React 19 sinaliza setState dentro de effect, mas aqui é intencional
+  // e não é um loop — loadRadar só roda quando o componente monta.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(()=>{void loadRadar();},[loadRadar]);
 
   const queue=useMemo(()=>opportunities.filter(c=>{const matches=(c.name+c.pet+c.product).toLowerCase().includes(search.toLowerCase());const category=filter==="Todos"||c.kind===filter||(filter==="Atrasados"&&dayDiff(dueDate(c))<0);return matches&&category;}).sort((a,b)=>dueDate(a).getTime()-dueDate(b).getTime()),[opportunities,filter,search]);
