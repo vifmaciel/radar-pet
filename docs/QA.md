@@ -29,6 +29,9 @@ do `.env.local` (nunca commitar esse arquivo).
 - `npm run lint`: zerado (1 erro pré-existente silenciado só naquela linha,
   com comentário explicando — React 19 setState-in-effect em page.tsx:31).
 - Prova manual da Fila: 1º disparo criou 1 oportunidade, 2º disparo criou 0.
+- CT-03 executado manualmente em 21/12/2026: passou na tela (bloqueio de consentimento). CT-05 executado manualmente em 21/12/2026: passou (oportunidade velha sumiu). CT-07 concluído por raciocínio em 21/12/2026, sem execução manual. Agora são 6 cenários passados (CT-01, 02, 03, 04, 05, 06) e 1 concluído por raciocínio (CT-07). Novos defeitos 5, 6 e 7 registrados.
+- Postman, 21/12/2026: 6 testes manuais, todos passaram — ver "Testes de API no Postman" abaixo. Coleção pronta em `postman/radar-pet.postman_collection.json` (4 requests) e ambiente em `postman/radar-pet-local.postman_environment.json`, no GitHub no commit 61e5240.
+- Cypress E2E, 21/12/2026: 1 teste, passou — `cypress/e2e/Radar-Pet.cy.ts`, ver "Teste E2E no Cypress" abaixo. Prova negativa feita: com a compra da Maia em 21/11/2026 o teste falhou como esperado; com a data restaurada para 18/12/2026, passou de novo.
 
 ## Cenários
 
@@ -53,14 +56,17 @@ do `.env.local` (nunca commitar esse arquivo).
 - **Obtido:** Maia não aparece; a única oportunidade criada foi a do Cliente
   Teste Fila. Isso é o comportamento certo, não é bug.
 
-### CT-03 — Sem consentimento de WhatsApp, não aparece — A EXECUTAR
+### CT-03 — Sem consentimento de WhatsApp, não aparece — PASSOU (na tela)
 
 - **Pré-condição:** cliente com compra vencida, mas sem consentimento de WhatsApp.
-- **Ação:** disparar `POST /api/n8n/radar`.
+- **Ação:** tentar salvar o cliente no painel sem marcar a caixa de consentimento.
 - **Esperado:** nenhuma oportunidade criada para esse cliente. O formulário
   já exige produto e consentimento para salvar o cliente, por desenho.
-- **Obtido:** ainda não executado manualmente. Fazer no Sprint 2 e registrar
-  o resultado aqui.
+- **Obtido:** executado manualmente por Vinícius em 21/12/2026: sem marcar a caixa,
+  o botão Salvar travou e mostrou "Selecione esta caixa se pretender continuar."
+  O cliente não foi salvo e não entrou na Fila. Com a caixa marcada, salvou.
+  Prova na API feita no Postman em 21/12/2026: POST /api/radar com `"authorized": false` devolveu 400 "Confirme a autorização de contato."; com o campo `authorized` omitido, o mesmo 400 — o código só aceita `authorized` exatamente `true`. Ver Defeito 5.
+- **Evidência:** prints de 21/12/2026 (Failed to fetch do servidor caído + aviso de consentimento). Servidor dev caiu durante o teste e foi reiniciado com `npm run dev`.
 
 ### CT-04 — Rodar duas vezes não duplica — PASSOU
 
@@ -70,14 +76,16 @@ do `.env.local` (nunca commitar esse arquivo).
 - **Obtido:** 0 oportunidades criadas (processedCustomers 2), às 12:53 em 21/12.
 - **Defeito que este cenário prova:** dedup frágil (ver Defeito 1 abaixo).
 
-### CT-05 — Editar a compra esconde a oportunidade velha — A EXECUTAR
+### CT-05 — Editar a compra esconde a oportunidade velha — PASSOU
 
-- **Pré-condição:** cliente com oportunidade na Fila.
-- **Ação:** editar a data da compra e recarregar o painel.
+- **Pré-condição:** cliente com oportunidade na Fila (Cliente Teste Fila / Rex, Ração, compra 21/11/2026).
+- **Ação:** editar a data da compra (testadas 01/11, 18/11, 19/11, 20/11 e 22/11) e recarregar o painel.
 - **Esperado:** a oportunidade antiga, com a data antiga, não aparece mais.
-- **Obtido:** correção aplicada no código em 21/12 (GET /api/radar confere a
-  data), mas ainda não executada manualmente. Fazer no Sprint 2 e registrar
-  o resultado aqui.
+- **Obtido:** executado manualmente por Vinícius em 21/12/2026: ao mudar a data e salvar,
+  a oportunidade antiga sumiu da Fila em todos os testes. Ressalva registrada em 21/12:
+  nenhuma data nova entrou na Fila sozinha, porque o motor não foi disparado de novo
+  após a edição — a oportunidade nova só nasce com `POST /api/n8n/radar`. Prova pelo
+  JSON de `GET /api/radar` (opportunityId null após a edição) ainda a fazer.
 - **Defeito que este cenário prova:** oportunidade velha (ver Defeito 2 abaixo).
 
 ### CT-06 — A prioridade aparece certa na tela — PASSOU
@@ -90,7 +98,7 @@ do `.env.local` (nunca commitar esse arquivo).
   O build passou, provando que a mudança no painel compila.
 - **Defeito que este cenário prova:** prioridade sumida (ver Defeito 3 abaixo).
 
-### CT-07 — Cada categoria tem sua janela — A EXECUTAR
+### CT-07 — Cada categoria tem sua janela — CONCLUÍDO POR RACIOCÍNIO (sem execução manual)
 
 - **Pré-condição:** produtos de categorias diferentes (Ração, Antipulgas,
   Banho e tosa).
@@ -98,8 +106,11 @@ do `.env.local` (nunca commitar esse arquivo).
 - **Esperado:** padrão 3 dias de antecedência / 30 dias de ciclo; Antipulgas 5
   dias; Banho e tosa 2 dias. Mudar uma categoria não muda as outras.
 - **Obtido:** configuração por categoria aplicada no código em 21/12 e teste
-  do motor alinhado para 3 dias; prova manual por categoria ainda não feita.
-  Fazer no Sprint 2 e registrar o resultado aqui.
+  do motor alinhado para 3 dias. Vinícius validou o raciocínio por voz em 21/12:
+  com compra em 24/11 e vencimento em 24/12, Antipulgas entra em 19/12, Ração em
+  21/12 e Banho e tosa só em 22/12 — ou seja, em 21/12 o de Banho e tosa ainda
+  não estaria na Fila. Execução manual com dois clientes não foi feita, a pedido
+  dele — ele preferiu concluir pelo raciocínio e seguir para o Postman.
 - **Defeito que este cenário prova:** janela fixa no código (ver Defeito 4 abaixo).
 
 ## Defeitos corrigidos — antes e depois
@@ -125,7 +136,7 @@ do `.env.local` (nunca commitar esse arquivo).
 - **Depois:** o GET confere se a data prevista bate com a compra atual e
   esconde a oportunidade velha, na lista de clientes e na Fila.
 - **Arquivos:** `app/api/radar/route.ts`.
-- **Prova:** CT-05 (a executar manualmente no Sprint 2).
+- **Prova:** CT-05, executado manualmente em 21/12/2026 (oportunidade velha sumiu do painel ao editar a data).
 
 ### Defeito 3 — Prioridade não aparecia no painel
 
@@ -147,4 +158,61 @@ do `.env.local` (nunca commitar esse arquivo).
   3 dias.
 - **Arquivos:** `automation/product-opportunities.mjs`,
   `automation/radar-engine.test.mjs`.
-- **Prova:** CT-07 (a executar manualmente no Sprint 2).
+- **Prova:** CT-07, concluído por raciocínio em 21/12/2026 (execução manual com dois clientes não feita, a pedido do Vinícius).
+
+### Defeito 5 — Caixa de consentimento não ligada ao envio (novo, 21/12)
+
+- **Antes / agora:** em `app/page.tsx`, o `AddModal` tem `<input required type="checkbox"/>`
+  sem `checked` e sem `onChange`, e o estado do formulário nem tem `authorized`.
+  O `addCustomer` sempre manda `{...form, authorized: true}`.
+- **Efeito:** o bloqueio do CT-03 só existe por validação do navegador. Se ela for
+  contornada, o cliente seria salvo como autorizado. A API (`POST /api/radar`)
+  rejeita `authorized !== true` com 400, mas o painel nunca manda `false`.
+- **Prova feita:** caso negativo no Postman em 21/12/2026 — POST /api/radar com `"authorized": false` devolveu 400 "Confirme a autorização de contato."; com o campo omitido, o mesmo 400. Defeito documentado e marcado como Done no Jira (KAN-12) em 21/12/2026. A correção no painel (ligar a caixa ao envio) ainda não foi feita — o painel continua mandando sempre `authorized: true`.
+- **Arquivos:** `app/page.tsx`.
+
+### Defeito 6 — Consentimento bloqueia o cadastro inteiro (novo, 21/12)
+
+- **Agora:** sem consentimento não dá nem para registrar a compra. Vinícius apontou:
+  se o cliente não autorizou, ele ainda pode comprar — só não pode receber o
+  contato de recompra no WhatsApp.
+- **O certo seria:** salvar cliente + compra sem consentimento, e só bloquear a
+  entrada na Fila / o envio da mensagem.
+- **Arquivos:** `app/page.tsx`, `app/api/radar/route.ts`.
+
+### Defeito 7 — Failed to fetch sem mensagem amigável (novo, 21/12)
+
+- **Agora:** o `addCustomer` em `app/page.tsx` não tem `try/catch`. Quando o dev
+  server caiu, o salvar quebrou com "UNHANDLED PROMISE REJECTION — Failed to fetch".
+- **O certo seria:** mostrar "Não foi possível salvar. Verifique se o servidor está rodando."
+  como o `loadRadar` já faz com `setError`.
+- **Prova:** print de 21/12/2026, servidor dev caído, reiniciado com `npm run dev`.
+- **Arquivos:** `app/page.tsx`.
+
+### Observação — Cliente duplicado por telefone + pet (UX, 21/12)
+
+- **Observado:** ao cadastrar Vinicius / Maia de novo no Postman com outro telefone (11212141214 em vez de 11999999999), a API devolveu `existingCustomer: false` e criou um segundo registro do mesmo cliente e do mesmo pet.
+- **Por quê:** a dedup de cliente é por telefone + pet, não por nome — regra do sistema, não é bug de dedup.
+- **Melhoria sugerida:** um cliente deveria ter um só cadastro, com as compras dentro dele; o mesmo nome com telefone diferente virando um cliente novo confunde quem usa o painel.
+- **Arquivos:** `app/api/radar/route.ts`.
+
+## Testes de API no Postman — 21/12/2026
+
+Coleção manual "Radar Pet - Manual" (no app Postman) + coleção pronta em `postman/radar-pet.postman_collection.json` (4 requests). Servidor local em http://localhost:3000. Todos os 6 testes passaram:
+
+1. GET /api/radar — 200. Customers com Anubis, Maia e Rex; queue só com Rex, Prioridade Alta. Maia e Anubis com opportunityId null.
+2. POST /api/radar — 201 Created. `{ok: true, customerId, purchaseId, existingCustomer: false}`. Só salvar não cria oportunidade.
+3. POST /api/n8n/radar com a chave (header `x-radar-key`) — 200. Nesta execução, createdOpportunities 0, porque a oportunidade do Rex já existia (dedup).
+4. POST /api/n8n/radar sem a chave — 401, `{"error": "Não autorizado"}`.
+5. POST /api/radar com `"authorized": false` — 400, `{"error": "Confirme a autorização de contato."}`. Com o campo omitido, o mesmo 400. Prova do Defeito 5.
+6. POST /api/radar sem produto ou outro campo obrigatório — 400, "Preencha todos os campos obrigatórios."
+
+Atenção: a coleção pronta foi corrigida antes do push — o disparo do motor usava o header errado `x-api-key`; o certo é `x-radar-key`, que é o que `app/api/n8n/radar/route.ts` lê. A chave vem do `.env.local` e nunca é commitada.
+
+## Teste E2E no Cypress — 21/12/2026
+
+- **Arquivo:** `cypress/e2e/Radar-Pet.cy.ts` (Cypress 16.6.0, Chrome, E2E). Commit 61e5240 no GitHub.
+- **Teste:** visita http://localhost:3000 e confere que Cliente Teste Fila, Rex, "Prioridade: Alta" e "Pendente" existem na Fila, e que Maia não existe.
+- **Resultado:** PASSOU — visit, GET 200 /api/radar e todas as checagens verdes.
+- **Prova negativa:** ao mudar a compra da Maia para 21/11/2026 e disparar o motor, a Maia entrou na Fila e o teste FALHOU como esperado (`cy.contains('Maia').should('not.exist')` — AssertionError, "Expected not to find content: 'Maia' but continuously found it."). Com a data restaurada para 18/12/2026 e o motor disparado de novo, o teste passou novamente.
+- **Jira:** KAN-16 Done, com o relato registrado pelo Vinícius; KAN-17 Done (commit + push).
