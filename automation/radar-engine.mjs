@@ -52,6 +52,17 @@ export function buildRadarQueue({ customers, purchases, settings, existingQueue 
   const customerById = new Map(customers.map(customer => [String(customer.cliente_id), customer]));
   const settingByCategory = new Map(settings.map(setting => [String(setting.categoria), setting]));
   const existingIds = new Set(existingQueue.map(item => String(item.oportunidade_id)));
+  // Chave real de duplicata: mesma compra + mesma data prevista.
+  // É a mesma chave do índice único do banco (purchaseId, expectedAt).
+  // O ID gerado (OPO-...) nunca é igual ao ID do banco (opo-uuid),
+  // por isso comparar só por ID não protege contra o que já está gravado.
+  function dedupKey(item) {
+    const purchase = item.purchaseId ?? item.purchase_id ?? item.compra_id ?? "";
+    const expected = item.expectedAt ?? item.expected_at ?? item.data_prevista ?? "";
+    if (!purchase || !expected) return null;
+    return `${purchase}|${String(expected).slice(0, 10)}`;
+  }
+  const existingKeys = new Set(existingQueue.map(dedupKey).filter(Boolean));
   const queue = [];
   const errors = [];
 
@@ -93,7 +104,7 @@ export function buildRadarQueue({ customers, purchases, settings, existingQueue 
     const daysLate = Math.floor((now.getTime() - expected.getTime()) / DAY_MS);
     const expectedIso = isoDate(expected);
     const id = opportunityId(customerId, purchaseId, expectedIso);
-    if (existingIds.has(id)) continue;
+    if (existingIds.has(id) || existingKeys.has(`${purchaseId}|${expectedIso}`)) continue;
 
     const priority = daysLate >= 0 ? "Alta" : daysLate >= -3 ? "Média" : "Baixa";
     const context = {
@@ -106,6 +117,7 @@ export function buildRadarQueue({ customers, purchases, settings, existingQueue 
 
     queue.push({
       oportunidade_id: id,
+      compra_id: purchaseId,
       data_fila: isoDate(now),
       cliente_id: customerId,
       nome: context.nome,

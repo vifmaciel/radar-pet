@@ -60,15 +60,23 @@ O D1 é a fonte de verdade. O workflow atual do n8n apenas agenda a execução e
 ```bash
 git clone URL_DO_SEU_REPOSITORIO
 cd radar-pet-assistido
-npm install
+npm ci
 copy .env.example .env.local
-npm run db:generate
+npm run db:local
 npm run dev
 ```
 
 Abra `http://localhost:3000`.
 
+`npm run db:local` aplica as migrações ao D1 local do Wrangler. Execute novamente após adicionar migrações. O banco local começa vazio.
+
+Para encerrar o servidor, pressione Ctrl+C no terminal.
+
 No Linux/macOS, substitua `copy` por `cp`.
+
+Se você já tem a pasta do projeto, entre nela pelo terminal e comece em `npm ci`. O comando instala as versões registradas em `package-lock.json`.
+
+As migrações existentes ficam em `drizzle/`. Para gerar novas migrações após alterar o schema, use `npm run db:generate`.
 
 ### Variáveis de ambiente
 
@@ -83,6 +91,8 @@ Nunca salve tokens, chaves do n8n ou credenciais de hospedagem no Git.
 ```bash
 npm run dev          # ambiente local
 npm run build        # build de produção
+npm run start        # inicia a versão compilada
+npm run lint         # verifica o código com ESLint
 npm run test:radar   # testes do motor de recompra
 npm test             # build e testes do projeto
 npm run db:generate  # gera migrações após alterar o schema

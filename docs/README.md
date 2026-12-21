@@ -18,12 +18,12 @@ Esta pasta é a fonte de verdade do produto e da operação. O objetivo é imped
 12. [Riscos e conformidade](12-riscos-e-conformidade.md)
 13. [Backlog e próximas implementações](13-backlog-e-proximas-implementacoes.md)
 
-## Decisões vigentes
+## Contexto do produto e implementação atual
 
 - O primeiro nicho é pet shop e casa de ração de bairro.
 - O produto principal é serviço gerenciado, não software genérico.
-- Google Sheets é a fonte de verdade do MVP.
+- A proposta inicial de serviço gerenciado usava Google Sheets como fonte de dados. O aplicativo atual usa Cloudflare D1 como fonte de dados, conforme o [README principal](../README.md).
 - n8n roda nos bastidores e não é acessado pelo cliente.
 - WhatsApp assistido é o padrão inicial; API oficial é adicional.
-- O painel atual é demonstração até existir autenticação e persistência adequadas.
+- O painel atual é um MVP de demonstração com persistência em D1. A autenticação e o isolamento entre lojas continuam no backlog.
 - Nenhum plano inclui trabalho ilimitado ou garantia de faturamento/posicionamento.

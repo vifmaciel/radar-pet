@@ -2,10 +2,9 @@ import { env } from "cloudflare:workers";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { customers, opportunities, purchases, shops } from "../../../../db/schema";
+import { buildProductOpportunities } from "../../../../automation/product-opportunities.mjs";
 
 const SHOP_ID = "shop-piloto";
-const DAY = 86_400_000;
-const iso = (date: Date) => date.toISOString().slice(0, 10);
 
 function authorized(request: Request) {
   const configured = (env as unknown as { N8N_API_KEY?: string }).N8N_API_KEY;
@@ -22,26 +21,16 @@ export async function POST(request: Request) {
     .from(purchases).innerJoin(customers, eq(customers.id, purchases.customerId))
     .where(and(eq(purchases.shopId, SHOP_ID), eq(customers.active, true), eq(customers.authorized, true)))
     .orderBy(desc(purchases.purchasedAt));
-  const latest = new Map<string, typeof rows[number]>();
-  for (const row of rows) if (!latest.has(row.customer.id)) latest.set(row.customer.id, row);
-
-  const today = new Date(); today.setHours(12, 0, 0, 0);
+  // Busca o que já existe no banco e entrega para o motor.
+  // Sem isso, o motor não tem como saber que a oportunidade já foi criada.
+  const existing = await db.select({ purchaseId: opportunities.purchaseId, expectedAt: opportunities.expectedAt })
+    .from(opportunities).where(eq(opportunities.shopId, SHOP_ID));
+  const { queue, errors } = buildProductOpportunities(rows, { today: new Date(), shopName: shop.name, defaultDdd: shop.defaultDdd, existingQueue: existing });
   const created: string[] = [];
-  for (const { customer, purchase } of latest.values()) {
-    const bought = new Date(`${purchase.purchasedAt.slice(0, 10)}T12:00:00`);
-    const expected = new Date(bought.getTime() + purchase.cycleDays * DAY);
-    const expectedAt = iso(expected);
-    if (today < new Date(expected.getTime() - 3 * DAY)) continue;
-    const existing = await db.select({ id: opportunities.id }).from(opportunities)
-      .where(and(eq(opportunities.purchaseId, purchase.id), eq(opportunities.expectedAt, expectedAt))).get();
-    if (existing) continue;
-    const daysLate = Math.floor((today.getTime() - expected.getTime()) / DAY);
-    const firstName = customer.name.trim().split(/\s+/)[0];
-    const message = `Oi, ${firstName}! A reposição de ${purchase.product.toLowerCase()} do(a) ${customer.pet} está próxima. Quer que eu deixe separado?`;
+  for (const item of queue) {
     const opportunityId = `opo-${crypto.randomUUID()}`;
-    await db.insert(opportunities).values({ id: opportunityId, shopId: SHOP_ID, customerId: customer.id, purchaseId: purchase.id, expectedAt, priority: daysLate >= 0 ? "Alta" : "Média", message, status: "Pendente", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
-    created.push(opportunityId);
+    const inserted = await db.insert(opportunities).values({ id: opportunityId, shopId: SHOP_ID, customerId: item.cliente_id, purchaseId: item.compra_id, expectedAt: item.data_prevista, priority: item.prioridade, message: item.mensagem, status: "Pendente", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }).onConflictDoNothing().returning({ id: opportunities.id });
+    if (inserted.length) created.push(opportunityId);
   }
-
-  return Response.json({ ok: true, processedCustomers: latest.size, createdOpportunities: created.length, opportunityIds: created, executedAt: new Date().toISOString() });
+  return Response.json({ ok: true, processedCustomers: new Set(rows.map(row => row.customer.id)).size, createdOpportunities: created.length, opportunityIds: created, errors, executedAt: new Date().toISOString() });
 }
