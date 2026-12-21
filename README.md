@@ -58,8 +58,8 @@ O D1 é a fonte de verdade. O workflow atual do n8n apenas agenda a execução e
 ### Instalação
 
 ```bash
-git clone URL_DO_SEU_REPOSITORIO
-cd radar-pet-assistido
+git clone https://github.com/vifmaciel/radar-pet.git
+cd radar-pet
 npm ci
 copy .env.example .env.local
 npm run db:local
@@ -84,7 +84,7 @@ As migrações existentes ficam em `drizzle/`. Para gerar novas migrações apó
 N8N_API_KEY=gere-uma-chave-longa-e-aleatoria
 ```
 
-Nunca salve tokens, chaves do n8n ou credenciais de hospedagem no Git.
+Substitua o valor de exemplo por uma chave longa e aleatória no `.env.local` — sem ela, o endpoint `/api/n8n/radar` responde 401 Não autorizado. Nunca salve tokens, chaves do n8n ou credenciais de hospedagem no Git.
 
 ## Comandos
 
@@ -116,7 +116,6 @@ O MVP comprova cadastro, persistência, cálculo de recorrência, criação de o
 
 - separar tutor, pets, produtos e compras recorrentes;
 - permitir vários pets e produtos com ciclos independentes;
-- exibir na fila apenas oportunidades reais;
 - completar resultados, receita e histórico;
 - implementar autenticação e isolamento por pet shop;
 - migrar a infraestrutura para uma conta Cloudflare controlada pelo responsável.
