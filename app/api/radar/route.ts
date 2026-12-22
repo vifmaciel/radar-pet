@@ -68,7 +68,10 @@ export async function POST(request: Request) {
     if (required.some(key => !String(body[key] ?? "").trim())) return Response.json({ error: "Preencha todos os campos obrigatórios." }, { status: 400 });
     const phone = digits(body.phone);
     if (phone.length < 10) return Response.json({ error: "Telefone inválido." }, { status: 400 });
-    if (body.authorized !== true) return Response.json({ error: "Confirme a autorização de contato." }, { status: 400 });
+    // O consentimento não bloqueia o cadastro: o cliente e a compra são salvos
+    // com ou sem autorização. Só a entrada na Fila é bloqueada — o motor
+    // (POST /api/n8n/radar) só processa clientes com authorized = true.
+    const authorized = body.authorized === true;
     const db = getDb();
     const existingCustomer = await db.select({ id: customers.id }).from(customers)
       .where(and(eq(customers.shopId, SHOP_ID), eq(customers.phone, phone), eq(customers.pet, String(body.pet).trim())))
@@ -77,9 +80,9 @@ export async function POST(request: Request) {
     const purchaseId = id("com");
     const createdAt = now();
     if (existingCustomer) {
-      await db.update(customers).set({ name: String(body.name).trim(), species: String(body.kind), authorized: true, active: true }).where(eq(customers.id, customerId));
+      await db.update(customers).set({ name: String(body.name).trim(), species: String(body.kind), authorized, active: true }).where(eq(customers.id, customerId));
     } else {
-      await db.insert(customers).values({ id: customerId, shopId: SHOP_ID, name: String(body.name).trim(), phone, pet: String(body.pet).trim(), species: String(body.kind), authorized: true, active: true, createdAt });
+      await db.insert(customers).values({ id: customerId, shopId: SHOP_ID, name: String(body.name).trim(), phone, pet: String(body.pet).trim(), species: String(body.kind), authorized, active: true, createdAt });
     }
     await db.insert(purchases).values({ id: purchaseId, shopId: SHOP_ID, customerId, product: String(body.product).trim(), category: String(body.category ?? "Outros"), purchasedAt: String(body.lastPurchase).slice(0, 10), cycleDays: Math.max(1, Number(body.cycle) || 30), createdAt });
     return Response.json({ ok: true, customerId, purchaseId, existingCustomer: Boolean(existingCustomer) }, { status: 201 });
