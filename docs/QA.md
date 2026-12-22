@@ -128,7 +128,7 @@ do `.env.local` (nunca commitar esse arquivo).
 - **Obtido:** executado manualmente por Vinícius em 22/12/2026: cliente "teste com caixa desmarcada" (pet Mística, produto sache) salvo, aparece na lista de clientes (5 registros), e o motor não criou oportunidade para ele. O cliente foi autorizado depois (caixa marcada, data editada para 22/11/2026) e o motor disparado de novo — continuou sem oportunidade (processedCustomers 5, createdOpportunities 0). Ver Defeito 8.
 - **Controle:** cliente novo "Teste CT08 B" (pet Thor, produto Areia, compra 22/11/2026, ciclo 30, autorizado) entrou na Fila no disparo seguinte (processedCustomers 6, createdOpportunities 1, opo-1d0568d3, Prioridade Alta, "Hoje"). Isso prova que o fluxo funciona e que o problema é só com o registro editado. Os dois clientes de teste foram renomeados para "Teste CT08 B caixa desmarcada" (Mística) e "Teste CT08 B caixa marcada" (Thor).
 - **Defeito que este cenário prova:** Defeito 8 (ver abaixo).
-- **Jira:** KAN-18 (a mover para Done pelo Vinícius).
+- **Jira:** KAN-18 Done em 22/12/2026, com o comentário do teste registrado.
 
 ## Defeitos corrigidos — antes e depois
 
