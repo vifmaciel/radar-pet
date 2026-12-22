@@ -247,3 +247,9 @@ Atenção: a coleção pronta foi corrigida antes do push — o disparo do motor
 - **Resultado:** PASSOU — visit, GET 200 /api/radar e todas as checagens verdes.
 - **Prova negativa:** ao mudar a compra da Maia para 21/11/2026 e disparar o motor, a Maia entrou na Fila e o teste FALHOU como esperado (`cy.contains('Maia').should('not.exist')` — AssertionError, "Expected not to find content: 'Maia' but continuously found it."). Com a data restaurada para 18/12/2026 e o motor disparado de novo, o teste passou novamente.
 - **Jira:** KAN-16 Done, com o relato registrado pelo Vinícius; KAN-17 Done (commit + push).
+
+## Cenários em Gherkin e teste Robot — 22/12/2026
+
+- Os cenários da Fila também estão escritos em Gherkin (BDD), em `tests/gherkin/`: `fila.feature` (CT-01, CT-02, CT-04, CT-06), `consentimento.feature` (CT-08, CT-09) e `categorias.feature` (CT-07). São especificações — ainda não estão ligadas a um executor (Robot/Cucumber).
+- Primeiro teste Robot da API em `tests/robot/radar-api.robot`: GET /api/radar e confere se a Fila tem prioridade Alta. Para rodar: `pip install robotframework robotframework-requests` e `robot radar-api.robot` com o servidor dev rodando. Execução no PC ainda a fazer.
+- Commit 11ea070 no GitHub.
