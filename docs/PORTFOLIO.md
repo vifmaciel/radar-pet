@@ -4,11 +4,11 @@ Repositório público: https://github.com/vifmaciel/radar-pet
 
 ## Resumo curto
 
-MVP de CRM para pet shops focado em recompra recorrente, desenvolvido com React, Next.js, TypeScript, Cloudflare D1 e n8n. O sistema centraliza clientes e compras, calcula oportunidades e prepara contatos assistidos via WhatsApp. Testado com plano de testes documentado em `docs/QA.md`: 7 cenários, 6 passados e 1 concluído por raciocínio, 6 testes de API no Postman e 1 teste E2E no Cypress, todos passando em 21/12/2026.
+MVP de CRM para pet shops focado em recompra recorrente, desenvolvido com React, Next.js, TypeScript, Cloudflare D1 e n8n. O sistema centraliza clientes e compras, calcula oportunidades e prepara contatos assistidos via WhatsApp. Testado com plano de testes documentado em `docs/QA.md`: 8 cenários, 7 passados e 1 concluído por raciocínio, 6 testes de API no Postman e 1 teste E2E no Cypress, todos passando em 22/12/2026.
 
 ## Descrição para currículo
 
-Desenvolvi um CRM de recompra recorrente para pet shops com painel responsivo, API REST, persistência em Cloudflare D1 e automações n8n. Modelei o fluxo de cadastro, cálculo idempotente de oportunidades, priorização comercial, mensagens assistidas via WhatsApp e documentação de produto, segurança e operação. Documentei 7 cenários de teste em `docs/QA.md` (6 passados, 1 concluído por raciocínio), 6 testes de API no Postman e 1 teste E2E no Cypress, e acompanhei o trabalho em 17 tickets no Jira (projeto Radar Pet, chave KAN).
+Desenvolvi um CRM de recompra recorrente para pet shops com painel responsivo, API REST, persistência em Cloudflare D1 e automações n8n. Modelei o fluxo de cadastro, cálculo idempotente de oportunidades, priorização comercial, mensagens assistidas via WhatsApp e documentação de produto, segurança e operação. Documentei 8 cenários de teste em `docs/QA.md` (7 passados, 1 concluído por raciocínio), 6 testes de API no Postman e 1 teste E2E no Cypress, e acompanhei o trabalho em 26 tickets no Jira (projeto Radar Pet, chave KAN).
 
 ## Descrição para LinkedIn ou portfólio
 
@@ -46,11 +46,21 @@ Além do desenvolvimento, estruturei oferta comercial, limites do serviço, oper
 - Jira: 17 tickets criados (CT-01 a CT-07, Defeitos 1 a 7 e Cypress KAN-15 a KAN-17), com os testes de Cypress documentados e concluídos.
 - GitHub Actions: pipeline em `.github/workflows/ci.yml` que roda `npm test` a cada push na main e em pull requests, no Node 22.
 
+## Resultados e provas — 22/12/2026
+
+- `npm test` em 22/12/2026: 9 testes, 0 falha. `npm run lint`: 0 erros, 2 avisos (cypress.config.ts, pré-existente, sem efeito).
+- CT-08 passou em 22/12/2026: cliente salvo sem consentimento entra na lista, mas não entra na Fila; controle com cliente autorizado entrou na Fila (opo-1d0568d3, Prioridade Alta).
+- Defeitos 5, 6 e 7 corrigidos no código em 21/12/2026 e commitados em 22/12/2026 (commit 63dadf6): caixa de consentimento ligada ao envio, cadastro salvo sem consentimento fora da Fila, mensagem amigável com servidor fora.
+- Defeito 8 encontrado em 22/12/2026 durante o CT-08: editar a data da compra não faz o cliente entrar na Fila — registrado no Jira como KAN-26, em aberto.
+- Gherkin: cenários da Fila, do consentimento e das categorias em `tests/gherkin/`; primeiro teste Robot da API em `tests/robot/radar-api.robot` (commit 11ea070).
+- Jira: 26 tickets (KAN-1 a KAN-26), 18 Done.
+
 ## Pontos em aberto (honestidade do projeto)
 
-- Defeito 6: sem consentimento não dá nem para registrar a compra — o certo seria salvar cliente + compra e só bloquear a entrada na Fila / o envio da mensagem. Decisão registrada, correção ainda não feita.
-- Defeito 7: salvar com o servidor fora do ar mostra erro técnico em vez de mensagem amigável. Correção ainda não feita.
-- Defeito 5: a caixa de consentimento do painel ainda não está ligada ao envio (o painel sempre manda `authorized: true`); a API já rejeita sem consentimento com 400, provado no Postman.
+- Defeito 8 (novo, 22/12): editar a data da compra não faz o cliente entrar na Fila — registrado no Jira como KAN-26, em aberto.
+- Defeito 6 (corrigido em 21/12, commit 63dadf6): sem consentimento o cadastro agora é salvo e só a entrada na Fila / o envio da mensagem é bloqueada. Ver CT-08.
+- Defeito 7 (corrigido em 21/12, commit 63dadf6): salvar com o servidor fora agora mostra mensagem amigável. Teste manual CT-10 ainda a fazer.
+- Defeito 5 (corrigido em 21/12, commit 63dadf6): a caixa de consentimento do painel agora está ligada ao envio e o painel manda o valor real. Ver CT-08.
 - O workflow do n8n está inativo; o disparo do motor hoje é manual.
 - CT-07 foi concluído por raciocínio, sem execução manual com dois clientes.
 
@@ -87,6 +97,6 @@ Antes de capturar as telas, utilize somente dados fictícios e esconda tokens, U
 - Testes de integração da API com D1 local.
 - Autenticação e autorização multi-tenant.
 - Observabilidade e trilha de auditoria.
-- Corrigir os Defeitos 6 e 7 (consentimento e mensagem amigável).
+- Corrigir o Defeito 8 (edição da compra não entra na Fila).
 - Docker para o ambiente de desenvolvimento.
 - Deploy em infraestrutura Cloudflare própria.

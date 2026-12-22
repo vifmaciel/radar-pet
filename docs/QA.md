@@ -33,6 +33,13 @@ do `.env.local` (nunca commitar esse arquivo).
 - Postman, 21/12/2026: 6 testes manuais, todos passaram — ver "Testes de API no Postman" abaixo. Coleção pronta em `postman/radar-pet.postman_collection.json` (4 requests) e ambiente em `postman/radar-pet-local.postman_environment.json`, no GitHub no commit 61e5240.
 - Cypress E2E, 21/12/2026: 1 teste, passou — `cypress/e2e/Radar-Pet.cy.ts`, ver "Teste E2E no Cypress" abaixo. Prova negativa feita: com a compra da Maia em 21/11/2026 o teste falhou como esperado; com a data restaurada para 18/12/2026, passou de novo.
 
+## Resultados — 22/12/2026
+
+- Correções dos Defeitos 5, 6 e 7 commitadas e no GitHub: commit 63dadf6 ("fix(consentimento): salva sem consentimento fora da Fila e mensagem amigável com servidor fora"), push 11ea070..63dadf6.
+- `npm test` em 22/12/2026: 9 testes, 0 falha. `npm run lint`: 0 erros, 2 avisos (cypress.config.ts, 'on'/'config' sem uso — pré-existente, sem efeito).
+- CT-08 executado manualmente em 22/12/2026: PASSOU (ver abaixo), com teste de controle. Agora são 8 cenários: 7 passados (CT-01, 02, 03, 04, 05, 06, 08) e 1 concluído por raciocínio (CT-07).
+- Defeito 8 encontrado em 22/12/2026 durante o CT-08 (ver abaixo), registrado no Jira como KAN-26, em aberto.
+
 ## Cenários
 
 ### CT-01 — Cliente elegível aparece na Fila — PASSOU
@@ -113,6 +120,16 @@ do `.env.local` (nunca commitar esse arquivo).
   dele — ele preferiu concluir pelo raciocínio e seguir para o Postman.
 - **Defeito que este cenário prova:** janela fixa no código (ver Defeito 4 abaixo).
 
+### CT-08 — Salvar sem consentimento: cliente entra na lista, mas não entra na Fila — PASSOU
+
+- **Pré-condição:** cliente novo, sem consentimento de WhatsApp, compra em 22/12/2026.
+- **Ação:** salvar o cliente sem marcar a caixa e disparar `POST /api/n8n/radar`.
+- **Esperado:** o cliente aparece na lista de clientes, mas nenhuma oportunidade é criada para ele.
+- **Obtido:** executado manualmente por Vinícius em 22/12/2026: cliente "teste com caixa desmarcada" (pet Mística, produto sache) salvo, aparece na lista de clientes (5 registros), e o motor não criou oportunidade para ele. O cliente foi autorizado depois (caixa marcada, data editada para 22/11/2026) e o motor disparado de novo — continuou sem oportunidade (processedCustomers 5, createdOpportunities 0). Ver Defeito 8.
+- **Controle:** cliente novo "Teste CT08 B" (pet Thor, produto Areia, compra 22/11/2026, ciclo 30, autorizado) entrou na Fila no disparo seguinte (processedCustomers 6, createdOpportunities 1, opo-1d0568d3, Prioridade Alta, "Hoje"). Isso prova que o fluxo funciona e que o problema é só com o registro editado. Os dois clientes de teste foram renomeados para "Teste CT08 B caixa desmarcada" (Mística) e "Teste CT08 B caixa marcada" (Thor).
+- **Defeito que este cenário prova:** Defeito 8 (ver abaixo).
+- **Jira:** KAN-18 (a mover para Done pelo Vinícius).
+
 ## Defeitos corrigidos — antes e depois
 
 ### Defeito 1 — Dedup frágil
@@ -171,6 +188,8 @@ do `.env.local` (nunca commitar esse arquivo).
 - **Prova feita:** caso negativo no Postman em 21/12/2026 — POST /api/radar com `"authorized": false` devolveu 400 "Confirme a autorização de contato."; com o campo omitido, o mesmo 400. Defeito documentado e marcado como Done no Jira (KAN-12) em 21/12/2026. A correção no painel (ligar a caixa ao envio) ainda não foi feita — o painel continua mandando sempre `authorized: true`.
 - **Arquivos:** `app/page.tsx`.
 
+- **Correção feita no código em 21/12/2026 e commitada em 22/12/2026 (commit 63dadf6):** checkbox ligada ao estado `authorized` e `addCustomer` manda o valor real. Com a correção, POST /api/radar com `"authorized": false` devolve 201 e o cliente é salvo fora da Fila — a regra do 400 deixou de existir por decisão do Defeito 6. Ver CT-08.
+
 ### Defeito 6 — Consentimento bloqueia o cadastro inteiro (novo, 21/12)
 
 - **Agora:** sem consentimento não dá nem para registrar a compra. Vinícius apontou:
@@ -180,6 +199,8 @@ do `.env.local` (nunca commitar esse arquivo).
   entrada na Fila / o envio da mensagem.
 - **Arquivos:** `app/page.tsx`, `app/api/radar/route.ts`.
 
+- **Correção feita em 21/12/2026, commit 63dadf6 (22/12):** o `required` foi removido da caixa, a API não bloqueia mais sem consentimento (`authorized: false` devolve 201) e a rota do motor já filtra só `authorized = true`, então o cliente salvo sem consentimento nunca entra na Fila. Ver CT-08.
+
 ### Defeito 7 — Failed to fetch sem mensagem amigável (novo, 21/12)
 
 - **Agora:** o `addCustomer` em `app/page.tsx` não tem `try/catch`. Quando o dev
@@ -188,6 +209,16 @@ do `.env.local` (nunca commitar esse arquivo).
   como o `loadRadar` já faz com `setError`.
 - **Prova:** print de 21/12/2026, servidor dev caído, reiniciado com `npm run dev`.
 - **Arquivos:** `app/page.tsx`.
+
+- **Correção feita em 21/12/2026, commit 63dadf6 (22/12):** `addCustomer` agora tem `try/catch` e mostra "Não foi possível salvar. Verifique se o servidor está rodando." Teste manual (CT-10) ainda a fazer.
+
+### Defeito 8 — Editar a data da compra não faz o cliente entrar na Fila (novo, 22/12)
+
+- **Agora:** ao editar a data da compra de um cliente (de 22/12/2026 para 22/11/2026) e marcar a autorização, o painel mostra a data nova e o GET /api/radar confirma lastPurchase 2026-11-22 e authorized true, mas o motor não cria a oportunidade em duas execuções (processedCustomers 5 e depois 6, createdOpportunities 0 para ela).
+- **Controle:** o cliente Thor, cadastrado do zero com a mesma data (22/11/2026) e autorizado, entrou na Fila no disparo seguinte (opo-1d0568d3, Prioridade Alta). A reprodução do motor com os dados exatos do JSON cria a oportunidade da Mística (prevista 21/12/2026, Alta), então o motor está certo e a rota alimenta o motor com um dado diferente do que o painel mostra.
+- **Hipótese a confirmar no código:** a edição pode criar uma compra nova em vez de atualizar a existente, e o motor pega a compra mais recente pela data (a original, de hoje), enquanto o painel mostra a editada.
+- **Prova:** prints e JSON de 22/12/2026 (GET /api/radar, Postman e painel). Registrado no Jira como KAN-26, em aberto.
+- **Arquivos:** `app/page.tsx`, `app/api/radar/route.ts`, `automation/purchase-selection.mjs`.
 
 ### Observação — Cliente duplicado por telefone + pet (UX, 21/12)
 
