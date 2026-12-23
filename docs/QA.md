@@ -216,8 +216,10 @@ do `.env.local` (nunca commitar esse arquivo).
 
 - **Agora:** ao editar a data da compra de um cliente (de 22/12/2026 para 22/11/2026) e marcar a autorização, o painel mostra a data nova e o GET /api/radar confirma lastPurchase 2026-11-22 e authorized true, mas o motor não cria a oportunidade em duas execuções (processedCustomers 5 e depois 6, createdOpportunities 0 para ela).
 - **Controle:** o cliente Thor, cadastrado do zero com a mesma data (22/11/2026) e autorizado, entrou na Fila no disparo seguinte (opo-1d0568d3, Prioridade Alta). A reprodução do motor com os dados exatos do JSON cria a oportunidade da Mística (prevista 21/12/2026, Alta), então o motor está certo e a rota alimenta o motor com um dado diferente do que o painel mostra.
-- **Hipótese a confirmar no código:** a edição pode criar uma compra nova em vez de atualizar a existente, e o motor pega a compra mais recente pela data (a original, de hoje), enquanto o painel mostra a editada.
-- **Prova:** prints e JSON de 22/12/2026 (GET /api/radar, Postman e painel). Registrado no Jira como KAN-26, em aberto.
+- **Causa confirmada em 22/12/2026 (consulta direta no D1):** a Mistia tem 1 compra so (22/11/2026, ciclo 30) e 3 oportunidades para essa mesma compra (previstas 21/12, 22/12 e 19/12, todas Pendente, criadas as 08:54:31, 08:54:44 e 08:55:11). Cada disparo do motor criou uma oportunidade nova porque a data da compra foi editada entre os disparos e a dedup e por compra + data prevista. Mudando a data, a dedup nao reconhece a oportunidade antiga. O GET junta uma linha por oportunidade e fica com a primeira, e o teste de velha esconde a cliente porque a primeira oportunidade (21/12) nao bate com a prevista atual (22/12), mesmo existindo a oportunidade certa (22/12). Cliente autorizado (1) e ativo (1), descartado. Correcao a fazer: o motor deve atualizar a oportunidade da compra em vez de criar outra, e o GET deve escolher a oportunidade com a data prevista atual.
+- **Correção feita em 22/12/2026, commit 0571d72 (push 23/12, 9e770b7..0571d72):** a rota do motor (`app/api/n8n/radar/route.ts`) agora, antes de inserir, verifica se já existe oportunidade com o mesmo `purchaseId + expectedAt` (pula) ou alguma oportunidade Pendente para a compra (atualiza a mais recente: expectedAt, prioridade, mensagem, updatedAt); a resposta também informa `updatedOpportunities` / `updatedOpportunityIds`. O GET (`app/api/radar/route.ts`) prefere, entre as linhas da mesma compra, a que tem o expectedAt igual ao previsto atual. O motor em si não mudou.
+- **Reteste em 23/12/2026 — PASSOU:** `npm test` 9/9; com a Mística autorizada, o motor processou 6, criou 0 e ela apareceu na Fila; sem autorização, processou 5 e ela continuou na Fila (desmarcar não apaga a oportunidade que já existe); com a data editada para 20/11/2026 e autorizada, o motor atualizou 1 (opo-27e7835e), criou 0 e ela voltou à Fila com previsto 20/12; com a data restaurada para 22/11/2026, processou 6, criou 0 e atualizou 0 (a oportunidade de 22/12 já existia) e ela ficou na Fila com 22/12, 1 dia atrasada, Prioridade Alta.
+- **Prova:** prints e JSON de 22/12 e 23/12/2026 (GET /api/radar, Postman e painel). Registrado no Jira como KAN-26 — reteste feito, falta registrar e mover para Done.
 - **Arquivos:** `app/page.tsx`, `app/api/radar/route.ts`, `automation/purchase-selection.mjs`.
 
 ### Observação — Cliente duplicado por telefone + pet (UX, 21/12)
@@ -226,6 +228,14 @@ do `.env.local` (nunca commitar esse arquivo).
 - **Por quê:** a dedup de cliente é por telefone + pet, não por nome — regra do sistema, não é bug de dedup.
 - **Melhoria sugerida:** um cliente deveria ter um só cadastro, com as compras dentro dele; o mesmo nome com telefone diferente virando um cliente novo confunde quem usa o painel.
 - **Arquivos:** `app/api/radar/route.ts`.
+
+## Melhoria de projeto — Selecionar cliente existente por telefone (documentada em 22/12/2026, para a Sprint 4)
+
+- **Problema:** hoje o painel só permite cadastrar cliente novo, e cada cadastro novo sempre cria uma compra. Não há como escolher um cliente que já existe e lançar uma compra nova nele. O painel mostra só a compra mais recente de cada cliente; as compras anteriores ficam escondidas.
+- **Proposta:** selecionar o cliente existente por telefone (o contato é por WhatsApp), mostrando nome e pet para confirmar. Nome e nome de pet repetem, então não servem sozinhos como identificação. Lançar a compra nova dentro do cliente selecionado, sem cadastrar de novo. Mostrar o histórico de compras do cliente no painel.
+- **Nota técnica:** o banco já aceita várias compras por cliente (tabela de compras com customerId); é mudança de interface e de API, não de banco.
+- **Custo:** mudar a interface invalida os testes manuais de cadastro e edição (CT-03, CT-05, CT-09, CT-10), que teriam que ser refeitos como regressão na Sprint 4. Os testes da Fila e os automatizados (motor, Postman, Cypress) não mudam.
+- **Status:** documentado em 22/12/2026. Fazer na Sprint 4, depois de fechar a Sprint 3 (tickets a criar).
 
 ## Testes de API no Postman — 21/12/2026
 
