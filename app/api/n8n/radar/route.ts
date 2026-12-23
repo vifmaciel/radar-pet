@@ -27,10 +27,16 @@ export async function POST(request: Request) {
     .from(opportunities).where(eq(opportunities.shopId, SHOP_ID));
   const { queue, errors } = buildProductOpportunities(rows, { today: new Date(), shopName: shop.name, defaultDdd: shop.defaultDdd, existingQueue: existing });
   const created: string[] = [];
+  const updated: string[] = [];
   for (const item of queue) {
     const opportunityId = `opo-${crypto.randomUUID()}`;
+    // A data da compra pode ter sido editada depois da oportunidade existir: a dedup (compra + data prevista) nao reconhece a antiga e o motor criaria outra linha para a mesma compra. Atualiza a oportunidade Pendente mais recente dessa compra com a data nova.
+    const same = await db.select({ id: opportunities.id }).from(opportunities).where(and(eq(opportunities.purchaseId, item.compra_id), eq(opportunities.expectedAt, item.data_prevista))).get();
+    if (same) continue;
+    const prior = await db.select({ id: opportunities.id }).from(opportunities).where(and(eq(opportunities.purchaseId, item.compra_id), eq(opportunities.status, "Pendente"))).orderBy(desc(opportunities.createdAt)).get();
+    if (prior) { await db.update(opportunities).set({ expectedAt: item.data_prevista, priority: item.prioridade, message: item.mensagem, updatedAt: new Date().toISOString() }).where(eq(opportunities.id, prior.id)); updated.push(prior.id); continue; }
     const inserted = await db.insert(opportunities).values({ id: opportunityId, shopId: SHOP_ID, customerId: item.cliente_id, purchaseId: item.compra_id, expectedAt: item.data_prevista, priority: item.prioridade, message: item.mensagem, status: "Pendente", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }).onConflictDoNothing().returning({ id: opportunities.id });
     if (inserted.length) created.push(opportunityId);
   }
-  return Response.json({ ok: true, processedCustomers: new Set(rows.map(row => row.customer.id)).size, createdOpportunities: created.length, opportunityIds: created, errors, executedAt: new Date().toISOString() });
+  return Response.json({ ok: true, processedCustomers: new Set(rows.map(row => row.customer.id)).size, createdOpportunities: created.length, opportunityIds: created, updatedOpportunities: updated.length, updatedOpportunityIds: updated, errors, executedAt: new Date().toISOString() });
 }

@@ -28,8 +28,6 @@ export async function GET() {
       .where(and(eq(customers.shopId, SHOP_ID), eq(customers.active, true)))
       .orderBy(desc(purchases.purchasedAt));
 
-    const latest = new Map<string, typeof rows[number]>();
-    for (const row of rows) if (!latest.has(row.id)) latest.set(row.id, row);
     // Oportunidade velha: a data prevista da oportunidade tem que bater com
     // a data que a compra atual prevê (última compra + ciclo). Se não bater,
     // a compra foi editada depois e a oportunidade antiga fica órfã.
@@ -40,6 +38,15 @@ export async function GET() {
       return new Date(bought.getTime() + Number(row.cycle) * DAY_MS).toISOString().slice(0, 10);
     };
     const isStale = (row: typeof rows[number]) => Boolean(row.opportunityId && row.expectedAt && expectedFor(row) && String(row.expectedAt).slice(0, 10) !== expectedFor(row));
+    // Uma compra pode ter mais de uma oportunidade (a data foi editada e o
+    // motor criou outra). Entre as linhas da mesma compra, fica a que bate
+    // com a data prevista atual; a velha continua escondida como antes.
+    const latest = new Map<string, typeof rows[number]>();
+    for (const row of rows) {
+      const current = latest.get(row.id);
+      if (!current) { latest.set(row.id, row); continue; }
+      if (current.purchaseId === row.purchaseId && isStale(current) && !isStale(row)) latest.set(row.id, row);
+    }
     const customerRows = [...latest.values()].map(row => {
       if (!isStale(row)) return { ...row, status: row.status ?? "Pendente" };
       // Oportunidade velha: esconde como se não existisse.
@@ -51,7 +58,9 @@ export async function GET() {
     for (const row of rows) {
       if (!row.purchaseId) continue;
       const key = JSON.stringify([row.id, row.category?.trim().toLowerCase(), row.product?.trim().toLowerCase()]);
-      if (!latestProducts.has(key)) latestProducts.set(key, row);
+      const current = latestProducts.get(key);
+      if (!current) { latestProducts.set(key, row); continue; }
+      if (current.purchaseId === row.purchaseId && isStale(current) && !isStale(row)) latestProducts.set(key, row);
     }
     const queue = [...latestProducts.values()].filter(row => row.opportunityId !== null && !isStale(row));
     return Response.json({ shop: { id: SHOP_ID, name: "Meu Pet Shop" }, customers: customerRows, queue, results: resultRows });
