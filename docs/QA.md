@@ -23,6 +23,8 @@ Servidor local: `npm run dev` e abrir http://localhost:3000
 Disparo manual do motor: `POST /api/n8n/radar` com a chave `N8N_API_KEY`
 do `.env.local` (nunca commitar esse arquivo).
 
+Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scripts/wrangler.local.jsonc --persist-to .wrangler/state --command "SELECT ..."` (ver CT-12).
+
 ## Resultados — 21/12/2026
 
 - `npm run test:radar`: 7 testes, 0 falha.
@@ -138,6 +140,16 @@ do `.env.local` (nunca commitar esse arquivo).
 - Comando: `npm run test:playwright` (6 passed em 7,0s).
 - Ajustes durante a execução: o seletor do campo WhatsApp achou também o checkbox de consentimento (o texto contém "WhatsApp") — trocado para `getByRole("textbox")`; o clique em "Novo cliente" caiu antes da hidratação do React e o modal não abriu — o teste agora clica até o modal aparecer.
 - **Jira:** KAN-27, a registrar.
+
+### CT-12 — Validação por SQL (cliente, compra e oportunidades) — PASSOU em 26/12/2026
+
+- Objetivo: provar direto no banco local (D1) que a Mística tem 1 compra só e 3 oportunidades para essa mesma compra — a evidência do Defeito 8.
+- Comando: `npx wrangler d1 execute DB --local --config scripts/wrangler.local.jsonc --persist-to .wrangler/state --command "SELECT ..."`
+- Consulta 1 — cliente: `SELECT id, name, phone, pet, authorized, active FROM customers WHERE pet LIKE '%Mistic%';` — 1 linha: Teste CT-08 B caixa desmarcada, pet Mistica, authorized 1, active 1.
+- Consulta 2 — compras: `SELECT id, product, category, purchased_at, cycle_days FROM purchases WHERE customer_id = 'cli-310f9ab6-2f29-4aab-9615-77dc5b3345af';` — 1 linha: sache, Sachês, 2026-11-22, ciclo 30.
+- Consulta 3 — oportunidades: `SELECT id, expected_at, priority, status FROM opportunities WHERE purchase_id = 'com-a5031f76-8b7a-42cd-a9f6-f50dab66bfa0';` — 3 linhas, todas Pendente, Alta: previsto 2026-12-20, 2026-12-21 e 2026-12-22.
+- Veredito: PASSOU. Os dados confirmam a causa do Defeito 8: cada disparo do motor criou uma oportunidade nova porque a data editada mudou o expectedAt e a dedup por (purchaseId, expectedAt) não reconheceu a antiga.
+- **Jira:** KAN-28, a registrar.
 
 ## Defeitos corrigidos — antes e depois
 
@@ -272,3 +284,16 @@ Atenção: a coleção pronta foi corrigida antes do push — o disparo do motor
 - Os cenários da Fila também estão escritos em Gherkin (BDD), em `tests/gherkin/`: `fila.feature` (CT-01, CT-02, CT-04, CT-06), `consentimento.feature` (CT-08, CT-09) e `categorias.feature` (CT-07). São especificações — ainda não estão ligadas a um executor (Robot/Cucumber).
 - Primeiro teste Robot da API em `tests/robot/radar-api.robot`: GET /api/radar e confere se a Fila tem prioridade Alta. Para rodar: `pip install robotframework robotframework-requests` e `robot radar-api.robot` com o servidor dev rodando. Execução no PC ainda a fazer.
 - Commit 11ea070 no GitHub.
+
+## Logs e observabilidade — como analisar (KAN-31, 26/12/2026)
+
+Não há Datadog, CloudWatch ou Sentry no projeto — os logs são lidos onde são produzidos. O que existe:
+
+- **Resposta do motor (`POST /api/n8n/radar`):** o principal observável. Devolve `processedCustomers`, `createdOpportunities`, `updatedOpportunities`, `errors` e `executedAt`. O campo `errors` mostra as falhas por cliente; `errors: {}` vazio significa que nenhum item falhou. Exemplos reais: CT-08 (processed 4/5/6, created 0/1) e o reteste do Defeito 8 (updated 1, created 0).
+- **Terminal do dev server (`npm run dev` ou `docker compose logs`):** subida do vinext, URL local, erros de inicialização. Exemplos reais: o `workerd ENOENT` no Docker com a base Alpine (trocada para node:22-slim) e os erros `SIGTERM` quando o container é parado com Ctrl+C.
+- **Painel (navegador):** erros de API viram mensagem amigável no topo do painel ("Não foi possível salvar. Verifique se o servidor está rodando.") — não há `console.*` instrumentado no código; o erro é mostrado na tela, não no console.
+- **GitHub Actions:** cada push roda o CI; o log de cada execução mostra qual etapa falhou. 16 execuções, todas verdes até 23/12/2026.
+- **Testes:** Playwright grava `test-results/.../error-context.md` com o snapshot da página na falha e trace na primeira repetição; Cypress Cloud guarda Test Replay e prints das execuções gravadas.
+- **Banco local:** o resultado dos comandos `wrangler d1 execute` (ver CT-12) é o log da consulta.
+
+**Limite conhecido:** sem ferramenta centralizada, não há alerta automático nem retenção de logs — a análise é manual, na hora do teste ou do incidente.
