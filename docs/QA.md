@@ -149,7 +149,15 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - Consulta 2 — compras: `SELECT id, product, category, purchased_at, cycle_days FROM purchases WHERE customer_id = 'cli-310f9ab6-2f29-4aab-9615-77dc5b3345af';` — 1 linha: sache, Sachês, 2026-11-22, ciclo 30.
 - Consulta 3 — oportunidades: `SELECT id, expected_at, priority, status FROM opportunities WHERE purchase_id = 'com-a5031f76-8b7a-42cd-a9f6-f50dab66bfa0';` — 3 linhas, todas Pendente, Alta: previsto 2026-12-20, 2026-12-21 e 2026-12-22.
 - Veredito: PASSOU. Os dados confirmam a causa do Defeito 8: cada disparo do motor criou uma oportunidade nova porque a data editada mudou o expectedAt e a dedup por (purchaseId, expectedAt) não reconheceu a antiga.
-- **Jira:** KAN-28, a registrar.
+- **Jira:** KAN-28 Done em 26/12/2026, com o comentário do teste registrado.
+
+### CT-13 — Cypress: cadastro completo e edição de compra (KAN-24) — PASSOU em 26/12/2026
+
+- Arquivo: `cypress/e2e/cadastro-edicao.cy.ts`
+- 2 testes, 2 passaram: cadastro completo pelo painel aparece na lista de Clientes; edição da compra do cliente cadastrado aparece na lista de Clientes.
+- Comando: `npx cypress run` (3 testes no total com o antigo da Fila, 3 passaram em 7s).
+- Detalhe: o teste espera a Fila carregar antes de clicar em "Novo cliente" — a Fila só renderiza depois da hidratação do React e do carregamento da API, então o clique nunca cai antes da hora. O cliente de teste usa nome com timestamp para não duplicar em reexecuções.
+- **Jira:** KAN-24, parte do Cypress pronta; faltam os asserts no Postman.
 
 ## Defeitos corrigidos — antes e depois
 
