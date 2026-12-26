@@ -15,6 +15,7 @@ documentado com antes e depois.
 npm run test:radar   # testes do motor: node --test automation/*.test.mjs
 npm test             # build + todos os testes (motor + HTML renderizado)
 npm run lint         # lint
+npm run test:playwright  # suíte Playwright: API + cadastro na tela (CT-11)
 ```
 
 Servidor local: `npm run dev` e abrir http://localhost:3000
@@ -129,6 +130,14 @@ do `.env.local` (nunca commitar esse arquivo).
 - **Controle:** cliente novo "Teste CT08 B" (pet Thor, produto Areia, compra 22/11/2026, ciclo 30, autorizado) entrou na Fila no disparo seguinte (processedCustomers 6, createdOpportunities 1, opo-1d0568d3, Prioridade Alta, "Hoje"). Isso prova que o fluxo funciona e que o problema é só com o registro editado. Os dois clientes de teste foram renomeados para "Teste CT08 B caixa desmarcada" (Mística) e "Teste CT08 B caixa marcada" (Thor).
 - **Defeito que este cenário prova:** Defeito 8 (ver abaixo).
 - **Jira:** KAN-18 Done em 22/12/2026, com o comentário do teste registrado.
+
+### CT-11 — Suíte Playwright (API + cadastro na tela) — PASSOU em 26/12/2026
+
+- Arquivos: `playwright.config.ts`, `tests/playwright/radar-pet.spec.ts`
+- 6 testes, 6 passaram: POST cria cliente com autorização (201), POST sem autorização salva o cadastro e não entra na Fila, POST sem nome (400), POST com telefone inválido (400), GET lista clientes e fila, cadastro na tela aparece na lista de Clientes.
+- Comando: `npm run test:playwright` (6 passed em 7,0s).
+- Ajustes durante a execução: o seletor do campo WhatsApp achou também o checkbox de consentimento (o texto contém "WhatsApp") — trocado para `getByRole("textbox")`; o clique em "Novo cliente" caiu antes da hidratação do React e o modal não abriu — o teste agora clica até o modal aparecer.
+- **Jira:** KAN-27, a registrar.
 
 ## Defeitos corrigidos — antes e depois
 
