@@ -36,7 +36,7 @@ describe('Cadastro e edição (KAN-24)', () => {
 
     cy.get('form.modal').within(() => {
       cy.contains('label', 'Produto ou serviço').find('input').clear().type('Ração Premium Editada')
-      cy.contains('label', 'Ciclo em dias').find('input').clear().type('15')
+      cy.contains('label', 'Ciclo em dias').find('input').invoke('val', '').type('15') // clear() não limpa input number no Cypress — por isso o ciclo ficou 150
       cy.contains('Salvar alterações').click()
     })
 
