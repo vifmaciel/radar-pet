@@ -16,6 +16,7 @@ npm run test:radar   # testes do motor: node --test automation/*.test.mjs
 npm test             # build + todos os testes (motor + HTML renderizado)
 npm run lint         # lint
 npm run test:playwright  # suíte Playwright: API + cadastro na tela (CT-11)
+npx cypress run          # testes E2E no Cypress (CT-13, KAN-24)
 ```
 
 Servidor local: `npm run dev` e abrir http://localhost:3000
@@ -139,7 +140,7 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - 6 testes, 6 passaram: POST cria cliente com autorização (201), POST sem autorização salva o cadastro e não entra na Fila, POST sem nome (400), POST com telefone inválido (400), GET lista clientes e fila, cadastro na tela aparece na lista de Clientes.
 - Comando: `npm run test:playwright` (6 passed em 7,0s).
 - Ajustes durante a execução: o seletor do campo WhatsApp achou também o checkbox de consentimento (o texto contém "WhatsApp") — trocado para `getByRole("textbox")`; o clique em "Novo cliente" caiu antes da hidratação do React e o modal não abriu — o teste agora clica até o modal aparecer.
-- **Jira:** KAN-27, a registrar.
+- **Jira:** KAN-27 Done em 26/12/2026, com o comentário do teste registrado.
 
 ### CT-12 — Validação por SQL (cliente, compra e oportunidades) — PASSOU em 26/12/2026
 
@@ -157,7 +158,8 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - 2 testes, 2 passaram: cadastro completo pelo painel aparece na lista de Clientes; edição da compra do cliente cadastrado aparece na lista de Clientes.
 - Comando: `npx cypress run` (3 testes no total com o antigo da Fila, 3 passaram em 7s).
 - Detalhe: o teste espera a Fila carregar antes de clicar em "Novo cliente" — a Fila só renderiza depois da hidratação do React e do carregamento da API, então o clique nunca cai antes da hora. O cliente de teste usa nome com timestamp para não duplicar em reexecuções.
-- **Jira:** KAN-24, parte do Cypress pronta; faltam os asserts no Postman.
+- Correção 27/12/2026: o `clear()` não limpa input number no Cypress — o ciclo do cliente de teste ficou 150 em vez de 15; trocado por `.invoke('val', '').type('15')`, reexecução 3/3 verde, commit 2e44318 (push 780370f..2e44318). Ciclo 15 confirmado no GET /api/radar.
+- **Jira:** KAN-24, parte do Cypress pronta em 26/12/2026; asserts no Postman feitos em 27/12/2026 (ver "Testes de API no Postman" abaixo) — ticket pronto para registrar e mover para Done.
 
 ## Defeitos corrigidos — antes e depois
 
@@ -251,6 +253,15 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - **Prova:** prints e JSON de 22/12 e 23/12/2026 (GET /api/radar, Postman e painel). Registrado no Jira como KAN-26 — reteste feito, falta registrar e mover para Done.
 - **Arquivos:** `app/page.tsx`, `app/api/radar/route.ts`, `automation/purchase-selection.mjs`.
 
+### Defeito 9 — Cadastrar compra nova num cliente existente sobrescreve o consentimento (novo, 27/12)
+
+- **Agora:** o `POST /api/radar` reutiliza o cliente existente quando o telefone + pet já existem (`existingCustomer: true`) e grava o `authorized` com o valor que veio no corpo da request.
+- **Efeito:** lançar uma compra nova num cliente que já autorizou, com `"authorized": false` no corpo, vira o `authorized` dele para `false` sem avisar — o cliente deixa de entrar na Fila. Prova em 27/12/2026: o cliente Vinicius / Maia (cli-bebe1613) estava com `authorized: true`; depois do POST "Cadastro Sem consentimento" (`authorized: false`), o GET /api/radar mostrou `authorized: false` para ele; reenviando o Cadastro com `"authorized": true`, voltou para `true` — o sobrescrito funciona nos dois sentidos, confirmando o comportamento.
+- **Impacto:** se ficasse `false`, o Vinicius / Maia não entraria na Fila em janeiro (recompra vence em 17/01/2027). Dado restaurado em 27/12/2026 (`authorized: true` de novo, confirmado no GET).
+- **O certo seria:** lançar uma compra nova não deveria mudar o consentimento do cliente; o `authorized` só deveria mudar numa edição explícita (tela de edição / PATCH).
+- **Jira:** ticket a criar.
+- **Arquivos:** `app/api/radar/route.ts`.
+
 ### Observação — Cliente duplicado por telefone + pet (UX, 21/12)
 
 - **Observado:** ao cadastrar Vinicius / Maia de novo no Postman com outro telefone (11212141214 em vez de 11999999999), a API devolveu `existingCustomer: false` e criou um segundo registro do mesmo cliente e do mesmo pet.
@@ -278,6 +289,21 @@ Coleção manual "Radar Pet - Manual" (no app Postman) + coleção pronta em `po
 6. POST /api/radar sem produto ou outro campo obrigatório — 400, "Preencha todos os campos obrigatórios."
 
 Atenção: a coleção pronta foi corrigida antes do push — o disparo do motor usava o header errado `x-api-key`; o certo é `x-radar-key`, que é o que `app/api/n8n/radar/route.ts` lê. A chave vem do `.env.local` e nunca é commitada.
+
+## Asserts automatizados no Postman — 27/12/2026 (KAN-24)
+
+Os 6 testes manuais de 21/12 viraram asserts na coleção manual "Radar Pet - Manual" (no app Postman), escritos à mão, um status + um de conteúdo por request. 13 asserts, 13 passaram:
+
+1. GET /api/radar — 3 asserts, 3 passaram: status 200; corpo tem `customers` e `queue`; tempo de resposta menor que 500ms (377ms). O assert de tempo foi sugerido pelo próprio Postman e aprovado.
+2. POST /api/radar (Cadastro) — 3 asserts, 3 passaram: status 201; `ok` true e `customerId`; `purchaseId` e `existingCustomer` (o terceiro sugerido pelo Postman e aplicado). O corpo da request estava com `"authorized": false` por engano — corrigido para `true` antes de enviar. O POST reutilizou o cliente Vinicius existente (`existingCustomer: true`) e lançou uma compra nova nele.
+3. POST /api/radar (Cadastro Sem consentimento) — 3 asserts, 3 passaram: status 201 (não 400 — a regra antiga acabou no conserto do Defeito 6); corpo é JSON válido; corpo tem `ok` true, `customerId`, `purchaseId` e `existingCustomer`.
+4. POST /api/n8n/radar com a chave — 2 asserts, 2 passaram: status 200; corpo tem `processedCustomers` e `createdOpportunities`. Nesta execução, processed 11, created 0, `errors` vazio — certo, nenhum cliente novo vencendo.
+5. POST /api/n8n/radar sem a chave — 1 assert, 1 passou: status 401, `{"error": "Não autorizado"}`. Atenção: na primeira tentativa a request voltou 200 porque ainda estava mandando o header `x-radar-key` — a chave foi removida dos Headers e o 401 veio. As sugestões do Postman para "corrigir" o assert para 200 e para adicionar a chave de volta não foram aplicadas: o teste estava certo e a request estava errada.
+6. POST /api/radar sem campo obrigatório — 1 assert, 1 passou: status 400, `{"error": "Preencha todos os campos obrigatórios."}`. Request nova na coleção ("Cadastro sem campo"), duplicada do Cadastro com o campo `phone` removido do corpo.
+
+A prova de que o sem consentimento salva `authorized: false` está no GET /api/radar — e revelou o Defeito 9 (ver acima): o POST sobrescreveu o `authorized` do cliente Vinicius existente para `false`, restaurado depois para `true`.
+
+Atenção: a coleção manual vive só no app Postman, não está no GitHub — e não deve ser exportada para lá como está, porque a request do motor tem a chave `x-radar-key` nos Headers. A coleção pronta do repo (`postman/radar-pet.postman_collection.json`) continua separada, sem chave.
 
 ## Teste E2E no Cypress — 21/12/2026
 
