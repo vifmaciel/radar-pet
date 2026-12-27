@@ -259,7 +259,9 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - **Efeito:** lançar uma compra nova num cliente que já autorizou, com `"authorized": false` no corpo, vira o `authorized` dele para `false` sem avisar — o cliente deixa de entrar na Fila. Prova em 27/12/2026: o cliente Vinicius / Maia (cli-bebe1613) estava com `authorized: true`; depois do POST "Cadastro Sem consentimento" (`authorized: false`), o GET /api/radar mostrou `authorized: false` para ele; reenviando o Cadastro com `"authorized": true`, voltou para `true` — o sobrescrito funciona nos dois sentidos, confirmando o comportamento.
 - **Impacto:** se ficasse `false`, o Vinicius / Maia não entraria na Fila em janeiro (recompra vence em 17/01/2027). Dado restaurado em 27/12/2026 (`authorized: true` de novo, confirmado no GET).
 - **O certo seria:** lançar uma compra nova não deveria mudar o consentimento do cliente; o `authorized` só deveria mudar numa edição explícita (tela de edição / PATCH).
-- **Jira:** ticket a criar.
+- **Correção feita em 27/12/2026:** no `POST /api/radar` (`app/api/radar/route.ts`), ao reutilizar um cliente existente o update não grava mais o `authorized` — só nome, espécie e ativo. O insert de cliente novo continua usando o `authorized` do corpo, e o PATCH (edição explícita) continua podendo mudar o consentimento — esse é o caminho certo para mudar. `npm test` depois da correção: 9/9.
+- **Reteste em 27/12/2026 — PASSOU:** servidor local reiniciado na porta 3000 com o código novo (a porta estava ocupada pelo container Docker radar-pet-1, parado com `docker compose down`); POST "Cadastro Sem consentimento" (`authorized: false`) devolveu 201 (2/2 asserts, `existingCustomer: true`, compra nova com-b8d8d5cd) e o GET /api/radar mostrou o Vinicius / Maia com `authorized: true` — o consentimento não foi sobrescrito.
+- **Jira:** KAN-32, registrado em 27/12/2026.
 - **Arquivos:** `app/api/radar/route.ts`.
 
 ### Observação — Cliente duplicado por telefone + pet (UX, 21/12)

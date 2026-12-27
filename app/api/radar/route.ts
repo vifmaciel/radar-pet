@@ -88,8 +88,10 @@ export async function POST(request: Request) {
     const customerId = existingCustomer?.id ?? id("cli");
     const purchaseId = id("com");
     const createdAt = now();
+    // Defeito 9 (27/12): lançar uma compra nova não muda o consentimento —
+    // o authorized do cliente existente é mantido; só a edição explícita (PATCH) muda.
     if (existingCustomer) {
-      await db.update(customers).set({ name: String(body.name).trim(), species: String(body.kind), authorized, active: true }).where(eq(customers.id, customerId));
+      await db.update(customers).set({ name: String(body.name).trim(), species: String(body.kind), active: true }).where(eq(customers.id, customerId));
     } else {
       await db.insert(customers).values({ id: customerId, shopId: SHOP_ID, name: String(body.name).trim(), phone, pet: String(body.pet).trim(), species: String(body.kind), authorized, active: true, createdAt });
     }
