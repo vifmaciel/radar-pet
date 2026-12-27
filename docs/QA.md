@@ -159,7 +159,19 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - Comando: `npx cypress run` (3 testes no total com o antigo da Fila, 3 passaram em 7s).
 - Detalhe: o teste espera a Fila carregar antes de clicar em "Novo cliente" — a Fila só renderiza depois da hidratação do React e do carregamento da API, então o clique nunca cai antes da hora. O cliente de teste usa nome com timestamp para não duplicar em reexecuções.
 - Correção 27/12/2026: o `clear()` não limpa input number no Cypress — o ciclo do cliente de teste ficou 150 em vez de 15; trocado por `.invoke('val', '').type('15')`, reexecução 3/3 verde, commit 2e44318 (push 780370f..2e44318). Ciclo 15 confirmado no GET /api/radar.
-- **Jira:** KAN-24, parte do Cypress pronta em 26/12/2026; asserts no Postman feitos em 27/12/2026 (ver "Testes de API no Postman" abaixo) — ticket pronto para registrar e mover para Done.
+- **Jira:** KAN-24, parte do Cypress pronta em 26/12/2026; asserts no Postman feitos em 27/12/2026 (ver "Testes de API no Postman" abaixo) — registrado e movido para Done em 27/12/2026.
+
+### CT-14 — Suite de casos de borda (Postman + painel + motor) — 27/12/2026
+
+- Objetivo: testar os limites da API e do motor — entradas no limite onde o sistema costuma quebrar. 6 casos, executados à mão no Postman (coleção "Radar Pet - Manual"), com POST, motor e GET em cada um. Requests "Borda 1" a "Borda 6" na coleção.
+- Borda 1, compra no futuro (lastPurchase 2026-12-28, ciclo 30): PASSOU — POST 201 (cliente Borda Futuro, 11988880001, purchaseId com-2fb11c9d), motor 200, GET mostra opportunityId null, expectedAt null — fora da Fila.
+- Borda 2, compra muito vencida (lastPurchase 2026-09-28, ciclo 30): PASSOU — POST 201 (cliente Borda Vencida, 11988880002, purchaseId com-92c10dcf), motor criou opo-d2139b55, expectedAt 2026-10-28, prioridade Alta, na Fila.
+- Borda 3, ciclo 0 (lastPurchase 2026-11-22, ciclo 0): CONCLUÍDO COM ACHADO — POST 201 (cliente Borda Ciclo Zero, 11988880003, purchaseId com-e3789da8), mas o GET mostra cycle 30: o ciclo 0 é substituído pelo padrão em silêncio. O motor criou opo-505c1fbc (expectedAt 2026-12-22, Alta). Virou o Defeito 10 (KAN-33).
+- Borda 4, categoria fora da lista (produto Brinquedo Mordedor, categoria Brinquedos, lastPurchase 2026-11-25, ciclo 30): PASSOU — POST 201 (cliente Borda Categoria, 11988880004, purchaseId com-b3a86b92), motor criou opo-5dfd74c5, expectedAt 2026-12-25 (ciclo padrão de 30 dias), prioridade Alta, na Fila.
+- Borda 5, duas compras do mesmo produto: PASSOU — 1ª compra (lastPurchase 2026-11-22) criou opo-9e895c04 (expectedAt 2026-12-22, Alta); 2ª compra (lastPurchase 2026-12-10, mesmo cliente e produto, existingCustomer true, purchaseId com-e8357c68) não criou oportunidade nova — só vence 09/01/2027, elegível a partir de 06/01 (lead de 3 dias); a cliente aparece 1 vez só no GET, com a compra mais recente, e saiu da Fila. Observação: a oportunidade antiga (opo-9e895c04) continua Pendente no banco, sem aparecer na Fila.
+- Borda 6, data inválida (lastPurchase 2026-13-40): CONCLUÍDO COM ACHADO — POST aceitou com 201 e gravou a data impossível (cliente Borda Data Invalida, 11988880006, purchaseId com-47464d98); o motor não quebrou — processou 17 clientes, criou 0 e registrou o erro em errors (origem Compras, motivo "Compra, cliente, data ou categoria inválida"); o GET mostra a cliente com lastPurchase "2026-13-40", opportunityId null, fora da Fila. Virou o Defeito 11 (KAN-34).
+- Veredito: 4 casos passaram, 2 com achado (Defeitos 10 e 11, em aberto). Nenhum caso quebrou o motor ou a API.
+- **Jira:** KAN-29 Done em 27/12/2026, com o comentário do teste registrado.
 
 ## Defeitos corrigidos — antes e depois
 
@@ -262,6 +274,22 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - **Correção feita em 27/12/2026:** no `POST /api/radar` (`app/api/radar/route.ts`), ao reutilizar um cliente existente o update não grava mais o `authorized` — só nome, espécie e ativo. O insert de cliente novo continua usando o `authorized` do corpo, e o PATCH (edição explícita) continua podendo mudar o consentimento — esse é o caminho certo para mudar. `npm test` depois da correção: 9/9.
 - **Reteste em 27/12/2026 — PASSOU:** servidor local reiniciado na porta 3000 com o código novo (a porta estava ocupada pelo container Docker radar-pet-1, parado com `docker compose down`); POST "Cadastro Sem consentimento" (`authorized: false`) devolveu 201 (2/2 asserts, `existingCustomer: true`, compra nova com-b8d8d5cd) e o GET /api/radar mostrou o Vinicius / Maia com `authorized: true` — o consentimento não foi sobrescrito.
 - **Jira:** KAN-32, registrado em 27/12/2026.
+- **Arquivos:** `app/api/radar/route.ts`.
+
+### Defeito 10 — Ciclo 0 é tratado como 30 em silêncio no POST (novo, 27/12)
+
+- **Agora:** o `POST /api/radar` com `cycle` 0 retorna 201 e grava a compra, mas o GET /api/radar devolve `cycle` 30 para essa mesma compra — o valor enviado é substituído pelo padrão sem nenhum aviso.
+- **Prova:** CT-14 Borda 3, em 27/12/2026 — POST com lastPurchase 2026-11-22 e cycle 0 (cliente Borda Ciclo Zero, 11988880003, purchaseId com-e3789da8) devolveu 201; o GET mostrou `cycle` 30; o motor criou opo-505c1fbc com expectedAt 2026-12-22 (22/11 + 30 dias), prioridade Alta.
+- **O certo seria:** ou rejeitar cycle 0 com 400, ou gravar 0. Decisão pendente.
+- **Jira:** KAN-33, em aberto.
+- **Arquivos:** `app/api/radar/route.ts`.
+
+### Defeito 11 — POST aceita data de compra inválida com 201 (novo, 27/12)
+
+- **Agora:** o `POST /api/radar` com `lastPurchase` "2026-13-40" (mês 13, dia 40) retorna 201 e grava a data impossível no banco.
+- **Prova:** CT-14 Borda 6, em 27/12/2026 — POST com lastPurchase 2026-13-40 (cliente Borda Data Invalida, 11988880006, purchaseId com-47464d98) devolveu 201; o GET mostra a cliente com lastPurchase "2026-13-40", opportunityId null, fora da Fila; o motor processou 17 clientes, criou 0 e registrou o erro em errors (origem Compras, motivo "Compra, cliente, data ou categoria inválida") — o motor se defende bem e não quebra.
+- **O certo seria:** o POST validar a data e devolver 400 para data inválida, em vez de gravar e deixar o motor rejeitar depois.
+- **Jira:** KAN-34, em aberto.
 - **Arquivos:** `app/api/radar/route.ts`.
 
 ### Observação — Cliente duplicado por telefone + pet (UX, 21/12)

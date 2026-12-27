@@ -4,11 +4,11 @@ Repositório público: https://github.com/vifmaciel/radar-pet
 
 ## Resumo curto
 
-MVP de CRM para pet shops focado em recompra recorrente, desenvolvido com React, Next.js, TypeScript, Cloudflare D1 e n8n. O sistema centraliza clientes e compras, calcula oportunidades e prepara contatos assistidos via WhatsApp. Testado com plano de testes documentado em `docs/QA.md`: 8 cenários, 7 passados e 1 concluído por raciocínio, 6 testes de API no Postman e 1 teste E2E no Cypress, todos passando em 22/12/2026.
+MVP de CRM para pet shops focado em recompra recorrente, desenvolvido com React, Next.js, TypeScript, Cloudflare D1 e n8n. O sistema centraliza clientes e compras, calcula oportunidades e prepara contatos assistidos via WhatsApp. Testado com plano documentado em `docs/QA.md`: 14 cenários (13 passados e 1 concluído por raciocínio), 13 asserts de API no Postman, suíte Playwright (6 testes) e 3 testes E2E no Cypress, todos passando em 27/12/2026. 11 defeitos encontrados e documentados, 9 corrigidos e retestados, 2 em aberto. Trabalho acompanhado em 34 tickets no Jira (projeto Radar Pet, chave KAN), 29 concluídos.
 
 ## Descrição para currículo
 
-Desenvolvi um CRM de recompra recorrente para pet shops com painel responsivo, API REST, persistência em Cloudflare D1 e automações n8n. Modelei o fluxo de cadastro, cálculo idempotente de oportunidades, priorização comercial, mensagens assistidas via WhatsApp e documentação de produto, segurança e operação. Documentei 8 cenários de teste em `docs/QA.md` (7 passados, 1 concluído por raciocínio), 6 testes de API no Postman e 1 teste E2E no Cypress, e acompanhei o trabalho em 26 tickets no Jira (projeto Radar Pet, chave KAN).
+Desenvolvi um CRM de recompra recorrente para pet shops com painel responsivo, API REST, persistência em Cloudflare D1 e automações n8n. Modelei o fluxo de cadastro, cálculo idempotente de oportunidades, priorização comercial, mensagens assistidas via WhatsApp e documentação de produto, segurança e operação. Documentei 14 cenários de teste em `docs/QA.md` (13 passados, 1 concluído por raciocínio), 13 asserts de API no Postman, suíte Playwright com 6 testes e 3 testes E2E no Cypress, e acompanhei o trabalho em 34 tickets no Jira (projeto Radar Pet, chave KAN, 29 concluídos).
 
 ## Descrição para LinkedIn ou portfólio
 
@@ -31,7 +31,48 @@ Além do desenvolvimento, estruturei oferta comercial, limites do serviço, oper
 - Evolução de protótipo local para persistência em nuvem.
 - Testes de API no Postman (coleção em `postman/`).
 - Teste E2E no Cypress (`cypress/e2e/Radar-Pet.cy.ts`).
-- Gestão de testes e defeitos no Jira (projeto Radar Pet, KAN).
+- Suíte de testes com Playwright (API + cadastro na tela).
+- Validação por SQL direto no banco D1 e análise de logs/observabilidade.
+- Casos de borda no Postman (compra futura, compra muito vencida, ciclo zero, categoria desconhecida, duas compras do mesmo produto, data inválida).
+- Ambiente de desenvolvimento em Docker.
+- Gestão de testes e defeitos no Jira (projeto Radar Pet, KAN), com rastreabilidade pública em `docs/QA.md`.
+
+## Rastreabilidade — cenários e defeitos no Jira
+
+O board do Jira é privado e não pode ser aberto por quem não foi convidado. A rastreabilidade é pública assim: cada cenário e cada defeito abaixo cita a chave do ticket (KAN-...) e o status, e o detalhe com evidências está em `docs/QA.md`.
+
+### Cenários (CT-01 a CT-14)
+
+- CT-01 Cliente elegível aparece na Fila — PASSOU — KAN-1 Done
+- CT-02 Antes da janela, não aparece — PASSOU — KAN-2 Done
+- CT-03 Sem consentimento, não aparece — PASSOU — KAN-3 Done
+- CT-04 Rodar duas vezes não duplica — PASSOU — KAN-4 Done
+- CT-05 Editar a compra esconde a oportunidade velha — PASSOU — KAN-5 Done
+- CT-06 A prioridade aparece certa na tela — PASSOU — KAN-6 Done
+- CT-07 Cada categoria tem sua janela — CONCLUÍDO POR RACIOCÍNIO — KAN-7 Done
+- CT-08 Salvar sem consentimento: entra na lista, não na Fila — PASSOU — KAN-18 Done
+- CT-09 Cliente sem consentimento não entra na Fila (API) — PASSOU — KAN-19 Done
+- CT-10 Servidor fora mostra mensagem amigável — PASSOU — KAN-20 Done
+- CT-11 Suíte Playwright (API + cadastro na tela) — PASSOU — KAN-27 Done
+- CT-12 Validação por SQL no D1 — PASSOU — KAN-28 Done
+- CT-13 Cypress: cadastro completo e edição de compra — PASSOU — KAN-24 Done
+- CT-14 Suite de casos de borda (6 casos) — 4 PASSOU, 2 com achado — KAN-29 Done
+
+### Defeitos (1 a 11)
+
+- Defeito 1 Dedup frágil — Corrigido — KAN-8 Done
+- Defeito 2 Oportunidade velha ao editar a compra — Corrigido — KAN-9 Done
+- Defeito 3 Prioridade não aparecia no painel — Corrigido — KAN-10 Done
+- Defeito 4 Janela e ciclo fixos no código — Corrigido — KAN-11 Done
+- Defeito 5 Caixa de consentimento não ligada ao envio — Corrigido (21/12, commit 63dadf6) — KAN-12 Done
+- Defeito 6 Consentimento bloqueia o cadastro inteiro — Corrigido (21/12, commit 63dadf6) — KAN-13 Done
+- Defeito 7 Failed to fetch sem mensagem amigável — Corrigido (21/12, commit 63dadf6) — KAN-14 Done
+- Defeito 8 Editar a data da compra não faz o cliente entrar na Fila — Corrigido (22/12, commit 0571d72, reteste passou 23/12) — KAN-26 Done
+- Defeito 9 Cadastrar compra nova num cliente existente sobrescreve o consentimento — Corrigido (27/12, commit f1209bd, reteste passou 27/12) — KAN-32 Done
+- Defeito 10 Ciclo 0 é tratado como 30 em silêncio no POST — Em aberto — KAN-33 To Do
+- Defeito 11 POST aceita data de compra inválida com 201 — Em aberto — KAN-34 To Do
+
+Jira: 34 tickets (KAN-1 a KAN-34), 29 Done, 5 To Do (KAN-23 API.md, KAN-25 deploy + post, KAN-30 suíte de regressão, KAN-33 Defeito 10, KAN-34 Defeito 11).
 
 ## Resultados e provas — 21/12/2026
 
@@ -51,18 +92,32 @@ Além do desenvolvimento, estruturei oferta comercial, limites do serviço, oper
 - `npm test` em 22/12/2026: 9 testes, 0 falha. `npm run lint`: 0 erros, 2 avisos (cypress.config.ts, pré-existente, sem efeito).
 - CT-08 passou em 22/12/2026: cliente salvo sem consentimento entra na lista, mas não entra na Fila; controle com cliente autorizado entrou na Fila (opo-1d0568d3, Prioridade Alta).
 - Defeitos 5, 6 e 7 corrigidos no código em 21/12/2026 e commitados em 22/12/2026 (commit 63dadf6): caixa de consentimento ligada ao envio, cadastro salvo sem consentimento fora da Fila, mensagem amigável com servidor fora.
-- Defeito 8 encontrado em 22/12/2026 durante o CT-08: editar a data da compra não faz o cliente entrar na Fila — registrado no Jira como KAN-26, em aberto.
+- Defeito 8 encontrado em 22/12/2026 durante o CT-08: editar a data da compra não faz o cliente entrar na Fila — corrigido em 22/12/2026 (commit 0571d72), reteste passou em 23/12/2026, KAN-26 Done.
 - Gherkin: cenários da Fila, do consentimento e das categorias em `tests/gherkin/`; primeiro teste Robot da API em `tests/robot/radar-api.robot` (commit 11ea070).
 - Jira: 26 tickets (KAN-1 a KAN-26), 18 Done.
 
+## Resultados e provas — 23/12 a 27/12/2026
+
+- CT-09 passou em 23/12/2026 (KAN-19 Done): cliente salvo sem consentimento, com compra vencida, não entra na Fila — GET /api/radar mostra authorized false, opportunityId null.
+- CT-10 passou em 23/12/2026 (KAN-20 Done): com o servidor parado, salvar mostra "Não foi possível salvar. Verifique se o servidor está rodando."
+- GitHub Actions (KAN-21 Done): pipeline em `.github/workflows/ci.yml` roda `npm test` a cada push; 16 execuções, todas verdes até 23/12/2026. Cypress Cloud: projeto je2s66, segunda execução gravada passou 1/1 (https://cloud.cypress.io/projects/je2s66/runs/2).
+- Docker (KAN-22 Done, 26/12/2026, commit 08c98fb): container sobe com `docker compose up -d` e serve o app em localhost:3000; o `vinext dev` força host "localhost" por linha de comando, então o compose passa `-H 0.0.0.0`.
+- CT-11 Playwright passou em 26/12/2026 (KAN-27 Done, commit 1ef3d8c): 6 testes, 6 passaram em 7,0s (5 de API, 1 de cadastro na tela).
+- CT-12 validação por SQL passou em 26/12/2026 (KAN-28 Done, commit f543b5c): 1 cliente, 1 compra, 3 oportunidades para a mesma compra — prova do Defeito 8 no banco.
+- Logs e observabilidade documentados em 26/12/2026 (KAN-31 Done, commit f543b5c): resposta do motor, logs do dev server, Actions, artefatos de teste. Sem Datadog, CloudWatch ou Sentry — análise manual, sem alerta automático.
+- CT-13 Cypress passou em 26/12/2026 (KAN-24 Done): 3 testes, 3 passaram em 7s — cadastro completo e edição de compra. Correção em 27/12/2026 (commit 2e44318): `clear()` não limpa input number no Cypress; ciclo corrigido de 150 para 15, reexecução 3/3 verde.
+- Asserts no Postman feitos em 27/12/2026 (KAN-24 Done, commit aef9400): 13 asserts, 13 passaram — GET 3/3, Cadastro 3/3, Sem consentimento 3/3, Motor com senha 2/2, Motor sem senha 1/1 (401), Sem campo 1/1 (400).
+- Defeito 9 encontrado, corrigido e retestado em 27/12/2026 (KAN-32 Done, commit f1209bd): cadastrar compra nova num cliente existente sobrescrevia o consentimento; o POST não grava mais o `authorized` de cliente existente; reteste passou (`npm test` 9/9, GET confirmou `authorized: true`).
+- CT-14 suite de casos de borda feita em 27/12/2026 (KAN-29 Done): 6 casos no Postman — compra no futuro (PASSOU), compra muito vencida (PASSOU), ciclo 0 (achado: vira 30 em silêncio — Defeito 10, KAN-33), categoria fora da lista (PASSOU, cai no padrão de 30 dias), duas compras do mesmo produto (PASSOU, só a mais recente vale), data inválida (achado: POST aceita 2026-13-40 com 201 — Defeito 11, KAN-34; o motor não quebra e registra o erro em `errors`).
+
 ## Pontos em aberto (honestidade do projeto)
 
-- Defeito 8 (novo, 22/12): editar a data da compra não faz o cliente entrar na Fila — registrado no Jira como KAN-26, em aberto.
-- Defeito 6 (corrigido em 21/12, commit 63dadf6): sem consentimento o cadastro agora é salvo e só a entrada na Fila / o envio da mensagem é bloqueada. Ver CT-08.
-- Defeito 7 (corrigido em 21/12, commit 63dadf6): salvar com o servidor fora agora mostra mensagem amigável. Teste manual CT-10 ainda a fazer.
-- Defeito 5 (corrigido em 21/12, commit 63dadf6): a caixa de consentimento do painel agora está ligada ao envio e o painel manda o valor real. Ver CT-08.
+- Defeito 10 (novo, 27/12): ciclo 0 é tratado como 30 em silêncio no POST — KAN-33, em aberto. Decisão pendente: rejeitar com 400 ou gravar 0.
+- Defeito 11 (novo, 27/12): POST aceita data de compra inválida com 201 — KAN-34, em aberto. O motor rejeita depois (registra em `errors`), mas o POST deveria validar e devolver 400.
+- KAN-23: `docs/API.md` ainda a escrever. KAN-25: deploy público no Cloudflare + post no LinkedIn. KAN-30: suíte formal de regressão.
 - O workflow do n8n está inativo; o disparo do motor hoje é manual.
 - CT-07 foi concluído por raciocínio, sem execução manual com dois clientes.
+- Oportunidade antiga fica Pendente no banco quando há compra mais recente do mesmo produto (CT-14 Borda 5): não aparece na Fila, mas não é fechada — observação, não defeito.
 
 ## Resultados técnicos
 
@@ -71,6 +126,8 @@ Além do desenvolvimento, estruturei oferta comercial, limites do serviço, oper
 - Workflow reduzido para uma chamada segura à API, evitando multiplicação de itens no n8n.
 - Banco preparado para clientes, compras, oportunidades e resultados.
 - Backlog priorizado para evolução multi-pet, multi-produto e multi-loja.
+- Casos de borda cobertos (CT-14) e validação por SQL direto no banco (CT-12).
+- Ambiente de desenvolvimento em Docker com o app servindo em localhost:3000.
 
 ## Sugestão de apresentação
 
@@ -90,13 +147,13 @@ Antes de capturar as telas, utilize somente dados fictícios e esconda tokens, U
 
 ## Tags sugeridas
 
-`TypeScript` `React` `Next.js` `Cloudflare Workers` `D1` `Drizzle ORM` `n8n` `API REST` `CRM` `Automação` `Postman` `Cypress` `Jira`
+`TypeScript` `React` `Next.js` `Cloudflare Workers` `D1` `Drizzle ORM` `n8n` `API REST` `CRM` `Automação` `Postman` `Cypress` `Playwright` `Jira`
 
 ## Próximos estudos que valorizam o projeto
 
+- Corrigir os Defeitos 10 e 11 (validação de ciclo e de data no POST).
+- Suíte formal de regressão (KAN-30) e `docs/API.md` (KAN-23).
+- Deploy público no Cloudflare + post no LinkedIn (KAN-25).
 - Testes de integração da API com D1 local.
 - Autenticação e autorização multi-tenant.
 - Observabilidade e trilha de auditoria.
-- Corrigir o Defeito 8 (edição da compra não entra na Fila).
-- Docker para o ambiente de desenvolvimento.
-- Deploy em infraestrutura Cloudflare própria.
