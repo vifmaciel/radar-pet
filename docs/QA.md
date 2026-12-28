@@ -134,6 +134,50 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - **Defeito que este cenário prova:** Defeito 8 (ver abaixo).
 - **Jira:** KAN-18 Done em 22/12/2026, com o comentário do teste registrado.
 
+### CT-09 — Cliente salvo sem consentimento não entra na Fila — PASSOU em 23/12/2026
+
+- **Pré-condição:** cliente novo, sem consentimento de WhatsApp, compra em
+  23/11/2026, ciclo de 30 dias (dentro da janela: recompra prevista para
+  23/12/2026).
+- **Ação:** salvar o cliente no painel sem marcar a caixa de consentimento e
+  disparar `POST /api/n8n/radar`.
+- **Esperado:** o cliente é salvo, mas nenhuma oportunidade é criada para ele
+  e a Fila não muda.
+- **Obtido:** executado manualmente por Vinícius em 23/12/2026: cliente
+  "CT-09 — Checkbox desmarcado envia authorized false" (pet CT-09, produto
+  Sache, compra 23/11/2026, ciclo 30) salvo sem marcar a caixa; o GET
+  /api/radar mostra `authorized: false`, lastPurchase 2026-11-23 e
+  opportunityId null; o motor processou 6 e criou 0; a Fila continuou com
+  3 oportunidades. Detalhe do teste: a compra primeiro foi lançada com a data
+  de hoje, e ele percebeu que uma compra de hoje não prova nada sobre o
+  consentimento pelo motor — editou a data para 23/11 para colocar a compra
+  dentro da janela.
+- **Reteste (CT-15, 28/12/2026):** cliente novo "Regressão CT-09"
+  (11977778888, pet Regressão, Gato, Sache, 2026-11-22, ciclo 30,
+  authorized false) → POST 201, existingCustomer false; GET com authorized
+  false e opportunityId null; motor created 0.
+- **Defeito que este cenário prova:** Defeito 6 (ver abaixo) — a correção é
+  o commit 63dadf6 (22/12/2026).
+- **Jira:** KAN-19 Done em 23/12/2026, com o comentário do teste registrado.
+
+### CT-10 — Servidor fora mostra mensagem amigável — PASSOU em 23/12/2026
+
+- **Pré-condição:** servidor dev parado.
+- **Ação:** tentar salvar um cliente no painel com o servidor fora.
+- **Esperado:** o painel mostra "Não foi possível salvar. Verifique se o
+  servidor está rodando." em vez do erro cru "Failed to fetch".
+- **Obtido:** executado manualmente por Vinícius em 23/12/2026: com o
+  servidor parado, salvar no painel mostrou a mensagem amigável, e não o
+  "Failed to fetch" de antes.
+- **Reteste (CT-15, 28/12/2026):** container parado com `docker compose down`;
+  salvar no painel já aberto mostrou "Não foi possível salvar. Verifique se o
+  servidor está rodando."; o app não quebrou e o cliente "teste" não foi salvo;
+  restart com `docker compose up -d`; GET 200, Fila com 6, Rex com expectedAt
+  2026-12-20.
+- **Defeito que este cenário prova:** Defeito 7 (ver abaixo) — a correção é
+  o commit 63dadf6 (22/12/2026).
+- **Jira:** KAN-20 Done em 23/12/2026, com o comentário do teste registrado.
+
 ### CT-11 — Suíte Playwright (API + cadastro na tela) — PASSOU em 26/12/2026
 
 - Arquivos: `playwright.config.ts`, `tests/playwright/radar-pet.spec.ts`
