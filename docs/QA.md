@@ -186,7 +186,7 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - CT-10 — PASSOU (10:15–10:16): container parado com `docker compose down`; salvar no painel já aberto mostrou "Não foi possível salvar. Verifique se o servidor está rodando."; o app não quebrou e o cliente "teste" não foi salvo; restart com `docker compose up -d`; GET 200, Fila com 6, Rex com expectedAt 2026-12-20.
 - Observações: a última compra da Maia agora é 2026-12-28 (reteste do Defeito 9), recompra prevista para 27/01/2027 — cada reteste por POST cria uma compra nova e move essa data. O erro da Borda Data Inválida ("Compra, cliente, data ou categoria inválida", com-47464d98) apareceu em todos os disparos do motor (Defeito 11, em aberto).
 - Veredito: regressão passou, com 1 defeito novo (Defeito 12).
-- **Jira:** KAN-30 (regressão executada em 28/12/2026; a mover para Done).
+- **Jira:** KAN-30 Done em 28/12/2026, com o comentário do teste registrado.
 
 
 ## Defeitos corrigidos — antes e depois
