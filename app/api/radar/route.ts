@@ -7,6 +7,26 @@ const now = () => new Date().toISOString();
 const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 const digits = (value: unknown) => String(value ?? "").replace(/\D/g, "");
 
+// Defeito 11 (28/12): a data da compra tem que ser uma data real de calendário
+// no formato AAAA-MM-DD. "2026-13-40" passa no formato, mas o mês 13 e o dia 40
+// não existem — o Date rola para frente e a volta não bate com a entrada.
+const isValidDate = (value: unknown) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ""));
+  if (!match) return false;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return date.getFullYear() === Number(match[1]) && date.getMonth() === Number(match[2]) - 1 && date.getDate() === Number(match[3]);
+};
+
+// Defeito 10 (28/12): ciclo em dias. Quando não informado, 30. Quando informado,
+// tem que ser um inteiro maior que zero — 0, negativo, decimal ou texto não é ciclo.
+// Antes, `Number(body.cycle) || 30` transformava 0 em 30 em silêncio (0 é falsy).
+const parseCycle = (value: unknown): number | null => {
+  if (value === undefined || value === null || value === "") return 30;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1) return null;
+  return n;
+};
+
 async function ensureShop() {
   const db = getDb();
   await db.insert(shops).values({ id: SHOP_ID, name: "Meu Pet Shop", slug: "piloto", defaultDdd: "11", createdAt: now() }).onConflictDoNothing();
@@ -26,7 +46,11 @@ export async function GET() {
       .leftJoin(purchases, eq(purchases.customerId, customers.id))
       .leftJoin(opportunities, and(eq(opportunities.purchaseId, purchases.id), eq(opportunities.shopId, SHOP_ID)))
       .where(and(eq(customers.shopId, SHOP_ID), eq(customers.active, true)))
-      .orderBy(desc(purchases.purchasedAt));
+      // Defeito 12 (28/12): o desempate tem que ser o mesmo do motor
+      // (automation/purchase-selection.mjs): data da compra, data de criação, id.
+      // Antes só havia a data da compra — no empate de duas compras no mesmo dia,
+      // o GET mostrava a primeira e o motor criava a oportunidade na mais recente.
+      .orderBy(desc(purchases.purchasedAt), desc(purchases.createdAt), desc(purchases.id));
 
     // Oportunidade velha: a data prevista da oportunidade tem que bater com
     // a data que a compra atual prevê (última compra + ciclo). Se não bater,
@@ -77,6 +101,9 @@ export async function POST(request: Request) {
     if (required.some(key => !String(body[key] ?? "").trim())) return Response.json({ error: "Preencha todos os campos obrigatórios." }, { status: 400 });
     const phone = digits(body.phone);
     if (phone.length < 10) return Response.json({ error: "Telefone inválido." }, { status: 400 });
+    if (!isValidDate(String(body.lastPurchase).slice(0, 10))) return Response.json({ error: "Data da compra inválida." }, { status: 400 });
+    const cycleDays = parseCycle(body.cycle);
+    if (cycleDays === null) return Response.json({ error: "Ciclo inválido: informe um número inteiro maior que zero." }, { status: 400 });
     // O consentimento não bloqueia o cadastro: o cliente e a compra são salvos
     // com ou sem autorização. Só a entrada na Fila é bloqueada — o motor
     // (POST /api/n8n/radar) só processa clientes com authorized = true.
@@ -95,7 +122,7 @@ export async function POST(request: Request) {
     } else {
       await db.insert(customers).values({ id: customerId, shopId: SHOP_ID, name: String(body.name).trim(), phone, pet: String(body.pet).trim(), species: String(body.kind), authorized, active: true, createdAt });
     }
-    await db.insert(purchases).values({ id: purchaseId, shopId: SHOP_ID, customerId, product: String(body.product).trim(), category: String(body.category ?? "Outros"), purchasedAt: String(body.lastPurchase).slice(0, 10), cycleDays: Math.max(1, Number(body.cycle) || 30), createdAt });
+    await db.insert(purchases).values({ id: purchaseId, shopId: SHOP_ID, customerId, product: String(body.product).trim(), category: String(body.category ?? "Outros"), purchasedAt: String(body.lastPurchase).slice(0, 10), cycleDays, createdAt });
     return Response.json({ ok: true, customerId, purchaseId, existingCustomer: Boolean(existingCustomer) }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Falha ao salvar cliente";
@@ -113,10 +140,13 @@ export async function PATCH(request: Request) {
       if (!customerId || !purchaseId || required.some(key => !String(body[key] ?? "").trim())) return Response.json({ error: "Preencha todos os campos obrigatórios." }, { status: 400 });
       const phone = digits(body.phone);
       if (phone.length < 10) return Response.json({ error: "Telefone inválido." }, { status: 400 });
+      if (!isValidDate(String(body.lastPurchase).slice(0, 10))) return Response.json({ error: "Data da compra inválida." }, { status: 400 });
+      const cycleDays = parseCycle(body.cycle);
+      if (cycleDays === null) return Response.json({ error: "Ciclo inválido: informe um número inteiro maior que zero." }, { status: 400 });
       const db = getDb();
       await db.batch([
         db.update(customers).set({ name: String(body.name).trim(), phone, pet: String(body.pet).trim(), species: String(body.kind), authorized: body.authorized === true }).where(and(eq(customers.id, customerId), eq(customers.shopId, SHOP_ID))),
-        db.update(purchases).set({ product: String(body.product).trim(), category: String(body.category ?? "Outros"), purchasedAt: String(body.lastPurchase).slice(0, 10), cycleDays: Math.max(1, Number(body.cycle) || 30) }).where(and(eq(purchases.id, purchaseId), eq(purchases.shopId, SHOP_ID))),
+        db.update(purchases).set({ product: String(body.product).trim(), category: String(body.category ?? "Outros"), purchasedAt: String(body.lastPurchase).slice(0, 10), cycleDays }).where(and(eq(purchases.id, purchaseId), eq(purchases.shopId, SHOP_ID))),
       ]);
       return Response.json({ ok: true });
     }

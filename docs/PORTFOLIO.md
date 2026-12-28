@@ -4,11 +4,11 @@ Repositório público: https://github.com/vifmaciel/radar-pet
 
 ## Resumo curto
 
-MVP de CRM para pet shops focado em recompra recorrente, desenvolvido com React, Next.js, TypeScript, Cloudflare D1 e n8n. O sistema centraliza clientes e compras, calcula oportunidades e prepara contatos assistidos via WhatsApp. Testado com plano documentado em `docs/QA.md`: 15 cenários (14 passados e 1 concluído por raciocínio), 13 asserts de API no Postman, suíte Playwright (6 testes) e 3 testes E2E no Cypress, todos passando em 28/12/2026. 12 defeitos encontrados e documentados, 9 corrigidos e retestados, 3 em aberto. Trabalho acompanhado em 37 tickets no Jira (projeto Radar Pet, chave KAN), 30 concluídos.
+MVP de CRM para pet shops focado em recompra recorrente, desenvolvido com React, Next.js, TypeScript, Cloudflare D1 e n8n. O sistema centraliza clientes e compras, calcula oportunidades e prepara contatos assistidos via WhatsApp. Testado com plano documentado em `docs/QA.md`: 15 cenários (14 passados e 1 concluído por raciocínio), 13 asserts de API no Postman, suíte Playwright (6 testes) e 3 testes E2E no Cypress, todos passando em 28/12/2026. 12 defeitos encontrados e documentados, 12 corrigidos e retestados. Trabalho acompanhado em 37 tickets no Jira (projeto Radar Pet, chave KAN), 33 concluídos.
 
 ## Descrição para currículo
 
-Desenvolvi um CRM de recompra recorrente para pet shops com painel responsivo, API REST, persistência em Cloudflare D1 e automações n8n. Modelei o fluxo de cadastro, cálculo idempotente de oportunidades, priorização comercial, mensagens assistidas via WhatsApp e documentação de produto, segurança e operação. Documentei 15 cenários de teste em `docs/QA.md` (14 passados, 1 concluído por raciocínio), 13 asserts de API no Postman, suíte Playwright com 6 testes e 3 testes E2E no Cypress, e acompanhei o trabalho em 37 tickets no Jira (projeto Radar Pet, chave KAN, 30 concluídos).
+Desenvolvi um CRM de recompra recorrente para pet shops com painel responsivo, API REST, persistência em Cloudflare D1 e automações n8n. Modelei o fluxo de cadastro, cálculo idempotente de oportunidades, priorização comercial, mensagens assistidas via WhatsApp e documentação de produto, segurança e operação. Documentei 15 cenários de teste em `docs/QA.md` (14 passados, 1 concluído por raciocínio), 13 asserts de API no Postman, suíte Playwright com 6 testes e 3 testes E2E no Cypress, e acompanhei o trabalho em 37 tickets no Jira (projeto Radar Pet, chave KAN, 33 concluídos).
 
 ## Descrição para LinkedIn ou portfólio
 
@@ -70,11 +70,11 @@ O board do Jira é privado e não pode ser aberto por quem não foi convidado. A
 - Defeito 7 Failed to fetch sem mensagem amigável — Corrigido (21/12, commit 63dadf6) — KAN-14 Done
 - Defeito 8 Editar a data da compra não faz o cliente entrar na Fila — Corrigido (22/12, commit 0571d72, reteste passou 23/12) — KAN-26 Done
 - Defeito 9 Cadastrar compra nova num cliente existente sobrescreve o consentimento — Corrigido (27/12, commit f1209bd, reteste passou 27/12) — KAN-32 Done
-- Defeito 10 Ciclo 0 é tratado como 30 em silêncio no POST — Em aberto — KAN-33 To Do
-- Defeito 11 POST aceita data de compra inválida com 201 — Em aberto — KAN-34 To Do
-- Defeito 12 Oportunidade criada não aparece na Fila com duas compras iguais no mesmo dia — Em aberto — KAN-37 To Do
+- Defeito 10 Ciclo 0 é tratado como 30 em silêncio no POST — Corrigido (28/12) — KAN-33 Done
+- Defeito 11 POST aceita data de compra inválida com 201 — Corrigido (28/12) — KAN-34 Done
+- Defeito 12 Oportunidade criada não aparece na Fila com duas compras iguais no mesmo dia — Corrigido (28/12) — KAN-37 Done
 
-Jira: 37 tickets (KAN-1 a KAN-37), 30 Done, 7 To Do (KAN-23 API.md, KAN-25 deploy + post, KAN-33 Defeito 10, KAN-34 Defeito 11, KAN-35 CV v7, KAN-36 CT-09/CT-10 no QA.md, KAN-37 Defeito 12).
+Jira: 37 tickets (KAN-1 a KAN-37), 33 Done, 4 To Do (KAN-23 API.md, KAN-25 deploy + post, KAN-35 CV v7, KAN-36 CT-09/CT-10 no QA.md).
 
 ## Resultados e provas — 21/12/2026
 
@@ -118,12 +118,10 @@ Jira: 37 tickets (KAN-1 a KAN-37), 30 Done, 7 To Do (KAN-23 API.md, KAN-25 deplo
 - Defeito 12 encontrado em 28/12/2026 durante o CT-08 da regressão (KAN-37, em aberto): com duas compras do mesmo produto na mesma data, o motor cria a oportunidade na mais recente, mas o GET mostra a primeira — a oportunidade fica invisível na Fila.
 - CT-05 na regressão confirmou que o ciclo do Rex é 29, não 30 (resquício do histórico de edições); a última compra da Maia passou para 28/12/2026 (reteste do Defeito 9), com recompra prevista para 27/01/2027.
 - CT-10 refeito na regressão: com o container parado, salvar mostra a mensagem amigável; restart com `docker compose up -d` e GET 200.
+- Defeitos 10, 11 e 12 corrigidos em 28/12/2026 (KAN-33, KAN-34, KAN-37 Done): validação de ciclo e de data no POST e no PATCH (`isValidDate`, `parseCycle`) e desempate do GET igual ao motor. Retestes no Postman passaram — Borda 3 devolveu 400, Borda 6 devolveu 400, GET mostrou o Regressão CT-08 com a oportunidade e a Fila com 7; `npm test` 9/9 após o rebuild com `docker compose up -d --build`.
 
 ## Pontos em aberto (honestidade do projeto)
 
-- Defeito 10 (novo, 27/12): ciclo 0 é tratado como 30 em silêncio no POST — KAN-33, em aberto. Decisão pendente: rejeitar com 400 ou gravar 0.
-- Defeito 11 (novo, 27/12): POST aceita data de compra inválida com 201 — KAN-34, em aberto. O motor rejeita depois (registra em `errors`), mas o POST deveria validar e devolver 400.
-- Defeito 12 (novo, 28/12): oportunidade criada não aparece na Fila com duas compras iguais no mesmo dia — KAN-37, em aberto. Correção provável: o GET desempatar compras de mesma data pela data de criação.
 - KAN-23: `docs/API.md` ainda a escrever. KAN-25: deploy público no Cloudflare + post no LinkedIn.
 - O workflow do n8n está inativo; o disparo do motor hoje é manual.
 - CT-07 foi concluído por raciocínio, sem execução manual com dois clientes.
@@ -161,7 +159,6 @@ Antes de capturar as telas, utilize somente dados fictícios e esconda tokens, U
 
 ## Próximos estudos que valorizam o projeto
 
-- Corrigir os Defeitos 10, 11 e 12 (validação de ciclo e de data no POST; desempate de compras de mesma data no GET).
 - `docs/API.md` (KAN-23).
 - Deploy público no Cloudflare + post no LinkedIn (KAN-25).
 - Testes de integração da API com D1 local.

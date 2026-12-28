@@ -296,8 +296,10 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 
 - **Agora:** o `POST /api/radar` com `cycle` 0 retorna 201 e grava a compra, mas o GET /api/radar devolve `cycle` 30 para essa mesma compra — o valor enviado é substituído pelo padrão sem nenhum aviso.
 - **Prova:** CT-14 Borda 3, em 27/12/2026 — POST com lastPurchase 2026-11-22 e cycle 0 (cliente Borda Ciclo Zero, 11988880003, purchaseId com-e3789da8) devolveu 201; o GET mostrou `cycle` 30; o motor criou opo-505c1fbc com expectedAt 2026-12-22 (22/11 + 30 dias), prioridade Alta.
-- **O certo seria:** ou rejeitar cycle 0 com 400, ou gravar 0. Decisão pendente.
-- **Jira:** KAN-33, em aberto.
+- **O certo seria:** ou rejeitar cycle 0 com 400, ou gravar 0. Decisão 28/12: rejeitar com 400.
+- **Correção (28/12):** `parseCycle` em `app/api/radar/route.ts` — sem ciclo, 30; com ciclo, tem que ser inteiro maior que zero, senão 400. Vale para o POST e para o PATCH.
+- **Reteste (28/12):** PASSOU — Borda 3 reenviada no Postman devolveu 400 com o erro "Ciclo inválido: informe um número inteiro maior que zero."; edição no painel com ciclo 0 não salvou.
+- **Jira:** KAN-33, Done em 28/12/2026.
 - **Arquivos:** `app/api/radar/route.ts`.
 
 ### Defeito 11 — POST aceita data de compra inválida com 201 (novo, 27/12)
@@ -305,7 +307,9 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - **Agora:** o `POST /api/radar` com `lastPurchase` "2026-13-40" (mês 13, dia 40) retorna 201 e grava a data impossível no banco.
 - **Prova:** CT-14 Borda 6, em 27/12/2026 — POST com lastPurchase 2026-13-40 (cliente Borda Data Invalida, 11988880006, purchaseId com-47464d98) devolveu 201; o GET mostra a cliente com lastPurchase "2026-13-40", opportunityId null, fora da Fila; o motor processou 17 clientes, criou 0 e registrou o erro em errors (origem Compras, motivo "Compra, cliente, data ou categoria inválida") — o motor se defende bem e não quebra.
 - **O certo seria:** o POST validar a data e devolver 400 para data inválida, em vez de gravar e deixar o motor rejeitar depois.
-- **Jira:** KAN-34, em aberto.
+- **Correção (28/12):** `isValidDate` em `app/api/radar/route.ts` — a data tem que existir no calendário (AAAA-MM-DD), senão 400. Vale para o POST e para o PATCH.
+- **Reteste (28/12):** PASSOU — Borda 6 reenviada no Postman devolveu 400 com o erro "Data da compra inválida."
+- **Jira:** KAN-34, Done em 28/12/2026.
 - **Arquivos:** `app/api/radar/route.ts`.
 
 ### Defeito 12 — Oportunidade criada não aparece na Fila quando há duas compras iguais no mesmo dia (novo, 28/12)
@@ -314,7 +318,9 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - **Prova:** CT-15 (regressão do CT-08), em 28/12/2026 — cliente "Regressão CT-08" (11977779999, pet Regressão, Gato, Sache, 2026-11-22, ciclo 30): 1ª compra com-a1bed56e (POST 201) e 2ª compra com-e5873ab5 (reenvio do POST com authorized: true, também 201); após autorizar no painel, o motor criou opo-cf856082 (processed 20, created 1); o GET mostra a cliente com purchaseId com-a1bed56e e opportunityId null, e a Fila continua com 6 — a oportunidade não aparece em lugar nenhum.
 - **Causa provável:** o motor escolhe a compra mais recente (por data de criação) e o GET desempata as compras de mesma data pela primeira que encontra — os dois discordam sobre qual compra é "a mais recente".
 - **O certo seria:** o GET desempatar compras de mesma data pela data de criação (a mais recente), igual ao motor, para a oportunidade aparecer.
-- **Jira:** KAN-37, em aberto.
+- **Correção (28/12):** o GET em `app/api/radar/route.ts` passou a ordenar por data da compra, data de criação e id — o mesmo desempate do motor (`automation/purchase-selection.mjs`).
+- **Reteste (28/12):** PASSOU — GET mostrou o Regressão CT-08 com purchaseId com-e5873ab5 e opportunityId opo-cf856082, e a Fila com 7 itens.
+- **Jira:** KAN-37, Done em 28/12/2026.
 - **Arquivos:** `app/api/radar/route.ts`.
 
 
