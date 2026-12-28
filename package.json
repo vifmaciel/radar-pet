@@ -1,5 +1,5 @@
 {
-  "name": "radar-pet-assistido",
+  "name": "radar-pet",
   "description": "CRM de recompra recorrente para pet shops com Cloudflare D1 e n8n",
   "version": "0.1.0",
   "private": true,
