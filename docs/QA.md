@@ -173,6 +173,22 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - Veredito: 4 casos passaram, 2 com achado (Defeitos 10 e 11, em aberto). Nenhum caso quebrou o motor ou a API.
 - **Jira:** KAN-29 Done em 27/12/2026, com o comentário do teste registrado.
 
+### CT-15 — Suíte de regressão (KAN-30) — 28/12/2026
+
+- Objetivo: rodar a regressão completa depois do conserto do Defeito 9, antes de cada commit — perna automatizada (npm test, Playwright, Cypress) + perna manual (CT-01, CT-04, CT-05, CT-08, CT-09, CT-10 e reteste do Defeito 9).
+- Perna automatizada, 28/12/2026, tudo verde: `npm test` 9/9 (build passou nas 5 etapas, 306,9ms); Playwright 6/6 (5,2s); Cypress 3/3 (5s: cadastro-edicao 2 + Radar-Pet 1).
+- CT-01 — PASSOU (09:58): Fila com 6 oportunidades (Borda Vencida 61d, Rex 8d, Mística 6d, Thor 6d, Borda Ciclo Zero 6d, Borda Categoria 3d), todas Alta/Pendente; Maia fora da Fila; 24 clientes na lista.
+- CT-04 — PASSOU (09:59): motor 2 vezes, processed 19, created 0 nas duas.
+- CT-09 — PASSOU (10:02): cliente novo "Regressão CT-09" (11977778888, pet Regressão, Gato, Sache, 2026-11-22, ciclo 30, authorized false) → POST 201, existingCustomer false; GET com authorized false e opportunityId null; motor created 0.
+- Reteste do Defeito 9 — PASSOU (10:03): POST Vinicius/Maia (11212141214, Ração, 2026-12-28, ciclo 30, authorized false) → 201, existingCustomer true; motor created 0; GET com authorized ainda true e compra nova com-78f15deb — o POST não sobrescreveu o consentimento.
+- CT-08 — PASSOU COM ACHADO (10:05–10:08): cliente novo "Regressão CT-08" (11977779999, mesmo formato, 2026-11-22, ciclo 30, authorized false) → POST 201; motor created 0; edição no painel (caixa marcada) → authorized true; motor created 1 (opo-cf856082). Achado: a oportunidade criada não aparece na Fila nem no GET — virou o Defeito 12 (ver abaixo). No meio, o reenvio do POST com authorized: true criou uma segunda compra (com-e5873ab5) e provou que o POST não autoriza cliente existente (GET continuou authorized false).
+- CT-05 — PASSOU (10:10–10:14): compra do Rex editada de 21/11 para 20/11 (ciclo 29 mantido); motor atualizou a oportunidade (updated 1, opo-3fb0e508, expectedAt 2026-12-19, created 0); ao restaurar para 21/11, a oportunidade sumiu da Fila (5 itens, Rex fora, opportunityId null); motor atualizou de volta (updated 1, expectedAt 2026-12-20) e o Rex voltou à Fila com 6. Achado: o ciclo do Rex é 29, não 30 — resquício do histórico de edições do CT-05; ao editar, manter o ciclo em 29.
+- CT-10 — PASSOU (10:15–10:16): container parado com `docker compose down`; salvar no painel já aberto mostrou "Não foi possível salvar. Verifique se o servidor está rodando."; o app não quebrou e o cliente "teste" não foi salvo; restart com `docker compose up -d`; GET 200, Fila com 6, Rex com expectedAt 2026-12-20.
+- Observações: a última compra da Maia agora é 2026-12-28 (reteste do Defeito 9), recompra prevista para 27/01/2027 — cada reteste por POST cria uma compra nova e move essa data. O erro da Borda Data Inválida ("Compra, cliente, data ou categoria inválida", com-47464d98) apareceu em todos os disparos do motor (Defeito 11, em aberto).
+- Veredito: regressão passou, com 1 defeito novo (Defeito 12).
+- **Jira:** KAN-30 (regressão executada em 28/12/2026; a mover para Done).
+
+
 ## Defeitos corrigidos — antes e depois
 
 ### Defeito 1 — Dedup frágil
@@ -253,7 +269,7 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - **Prova:** print de 21/12/2026, servidor dev caído, reiniciado com `npm run dev`.
 - **Arquivos:** `app/page.tsx`.
 
-- **Correção feita em 21/12/2026, commit 63dadf6 (22/12):** `addCustomer` agora tem `try/catch` e mostra "Não foi possível salvar. Verifique se o servidor está rodando." Teste manual (CT-10) ainda a fazer.
+- **Correção feita em 21/12/2026, commit 63dadf6 (22/12):** `addCustomer` agora tem `try/catch` e mostra "Não foi possível salvar. Verifique se o servidor está rodando." Teste manual (CT-10) passou em 23/12/2026 (KAN-20 Done).
 
 ### Defeito 8 — Editar a data da compra não faz o cliente entrar na Fila (novo, 22/12)
 
@@ -262,7 +278,7 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - **Causa confirmada em 22/12/2026 (consulta direta no D1):** a Mistia tem 1 compra so (22/11/2026, ciclo 30) e 3 oportunidades para essa mesma compra (previstas 21/12, 22/12 e 19/12, todas Pendente, criadas as 08:54:31, 08:54:44 e 08:55:11). Cada disparo do motor criou uma oportunidade nova porque a data da compra foi editada entre os disparos e a dedup e por compra + data prevista. Mudando a data, a dedup nao reconhece a oportunidade antiga. O GET junta uma linha por oportunidade e fica com a primeira, e o teste de velha esconde a cliente porque a primeira oportunidade (21/12) nao bate com a prevista atual (22/12), mesmo existindo a oportunidade certa (22/12). Cliente autorizado (1) e ativo (1), descartado. Correcao a fazer: o motor deve atualizar a oportunidade da compra em vez de criar outra, e o GET deve escolher a oportunidade com a data prevista atual.
 - **Correção feita em 22/12/2026, commit 0571d72 (push 23/12, 9e770b7..0571d72):** a rota do motor (`app/api/n8n/radar/route.ts`) agora, antes de inserir, verifica se já existe oportunidade com o mesmo `purchaseId + expectedAt` (pula) ou alguma oportunidade Pendente para a compra (atualiza a mais recente: expectedAt, prioridade, mensagem, updatedAt); a resposta também informa `updatedOpportunities` / `updatedOpportunityIds`. O GET (`app/api/radar/route.ts`) prefere, entre as linhas da mesma compra, a que tem o expectedAt igual ao previsto atual. O motor em si não mudou.
 - **Reteste em 23/12/2026 — PASSOU:** `npm test` 9/9; com a Mística autorizada, o motor processou 6, criou 0 e ela apareceu na Fila; sem autorização, processou 5 e ela continuou na Fila (desmarcar não apaga a oportunidade que já existe); com a data editada para 20/11/2026 e autorizada, o motor atualizou 1 (opo-27e7835e), criou 0 e ela voltou à Fila com previsto 20/12; com a data restaurada para 22/11/2026, processou 6, criou 0 e atualizou 0 (a oportunidade de 22/12 já existia) e ela ficou na Fila com 22/12, 1 dia atrasada, Prioridade Alta.
-- **Prova:** prints e JSON de 22/12 e 23/12/2026 (GET /api/radar, Postman e painel). Registrado no Jira como KAN-26 — reteste feito, falta registrar e mover para Done.
+- **Prova:** prints e JSON de 22/12 e 23/12/2026 (GET /api/radar, Postman e painel). Registrado no Jira como KAN-26 — reteste passou em 23/12/2026 e o KAN-26 está Done.
 - **Arquivos:** `app/page.tsx`, `app/api/radar/route.ts`, `automation/purchase-selection.mjs`.
 
 ### Defeito 9 — Cadastrar compra nova num cliente existente sobrescreve o consentimento (novo, 27/12)
@@ -291,6 +307,16 @@ Consulta direta no banco local: `npx wrangler d1 execute DB --local --config scr
 - **O certo seria:** o POST validar a data e devolver 400 para data inválida, em vez de gravar e deixar o motor rejeitar depois.
 - **Jira:** KAN-34, em aberto.
 - **Arquivos:** `app/api/radar/route.ts`.
+
+### Defeito 12 — Oportunidade criada não aparece na Fila quando há duas compras iguais no mesmo dia (novo, 28/12)
+
+- **Agora:** quando um cliente tem duas compras do mesmo produto na mesma data, o motor cria a oportunidade na compra mais recente, mas o GET /api/radar mostra a primeira compra — e a oportunidade fica invisível na lista de clientes e na Fila.
+- **Prova:** CT-15 (regressão do CT-08), em 28/12/2026 — cliente "Regressão CT-08" (11977779999, pet Regressão, Gato, Sache, 2026-11-22, ciclo 30): 1ª compra com-a1bed56e (POST 201) e 2ª compra com-e5873ab5 (reenvio do POST com authorized: true, também 201); após autorizar no painel, o motor criou opo-cf856082 (processed 20, created 1); o GET mostra a cliente com purchaseId com-a1bed56e e opportunityId null, e a Fila continua com 6 — a oportunidade não aparece em lugar nenhum.
+- **Causa provável:** o motor escolhe a compra mais recente (por data de criação) e o GET desempata as compras de mesma data pela primeira que encontra — os dois discordam sobre qual compra é "a mais recente".
+- **O certo seria:** o GET desempatar compras de mesma data pela data de criação (a mais recente), igual ao motor, para a oportunidade aparecer.
+- **Jira:** KAN-37, em aberto.
+- **Arquivos:** `app/api/radar/route.ts`.
+
 
 ### Observação — Cliente duplicado por telefone + pet (UX, 21/12)
 
